@@ -20,8 +20,9 @@ import {
   showPipPackagesList,
   updatePackagesInEmscriptenFS
 } from '@emscripten-forge/mambajs-core';
-import { XeusRemoteKernelBase } from '@jupyterlite/xeus-core';
+import { PycCache, XeusRemoteKernelBase } from '@jupyterlite/xeus-core';
 import type { IEmpackXeusWorkerKernel } from './interfaces';
+import { envFingerprint } from './pyc-cache';
 
 /**
  * Lazily load @emscripten-forge/mambajs.
@@ -191,6 +192,23 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
     this._paths = bootstrapped.paths;
     this._pythonVersion = bootstrapped.pythonVersion;
     this._sharedLibs = bootstrapped.sharedLibs;
+
+    this._envKey = envFingerprint(kernelSpec.envName, empackEnvMeta);
+  }
+
+  /**
+   * Enable the Python bytecode cache (see `PycCache`), keyed on the packed
+   * environment. Override to disable it or to use another storage.
+   */
+  protected async createPycCache(): Promise<PycCache | undefined> {
+    if (!this._pythonVersion || !this._envKey) {
+      return undefined;
+    }
+    return new PycCache({
+      Module: this.Module,
+      key: this._envKey,
+      root: `${this._prefix === '/' ? '' : this._prefix}/lib`
+    });
   }
 
   /**
@@ -258,6 +276,10 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
    */
   protected async install(options: IInstallationCommandOptions) {
     const { install, pipInstall } = await loadMambajs();
+
+    // The restored pycs would shadow updated package sources
+    this.pycCache?.invalidate();
+
     let env: ILock;
 
     switch (options.type) {
@@ -287,6 +309,10 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
     options: IUninstallationCommandOptions
   ): Promise<void> {
     const { remove, pipUninstall } = await loadMambajs();
+
+    // The restored pycs would shadow updated package sources
+    this.pycCache?.invalidate();
+
     let env: ILock;
 
     switch (options.type) {
@@ -364,6 +390,7 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
     }
   }
 
+  private _envKey = '';
   private _emscriptenVersion: number | undefined = undefined;
   private _pythonVersion: number[] | undefined;
   private _prefix = '';

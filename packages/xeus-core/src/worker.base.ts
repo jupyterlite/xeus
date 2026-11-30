@@ -3,6 +3,7 @@
 // Distributed under the terms of the Modified BSD License.
 
 import type { IXeusWorkerKernel } from './interfaces';
+import type { PycCache } from './pyc-cache';
 import type {
   ILogger,
   IInstallationCommandOptions,
@@ -158,6 +159,8 @@ export abstract class XeusRemoteKernelBase {
       this.logger.executionCount += 1;
       event.msg.content.code = await this.processMagics(event.msg.content.code);
       this.xserver.notify_listener(event.msg);
+      // Store the pycs of the modules the cell imported
+      this.schedulePycCacheSave();
     } else {
       this.xserver.notify_listener(event.msg);
     }
@@ -176,6 +179,13 @@ export abstract class XeusRemoteKernelBase {
    * Set by the worker implementation when it compiles/instantiates the kernel wasm itself.
    */
   protected wasmModule: any;
+
+  /**
+   * The cache of the Python bytecode compiled at runtime, if enabled
+   * (see `createPycCache`).
+   */
+  protected pycCache: PycCache | undefined;
+  private _pycCacheSaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected get Module() {
     return globalThis.Module;
@@ -208,6 +218,7 @@ export abstract class XeusRemoteKernelBase {
       await waitRunDependencies(this.Module);
 
       await this.initializeFileSystem(options);
+      await this.restorePycCache(options);
       await this.initializeInterpreter(options);
       this.initializeStdin(baseUrl, browsingContextId);
 
@@ -240,6 +251,55 @@ export abstract class XeusRemoteKernelBase {
     this.logger.log('Kernel successfuly started!');
 
     this.setKernelReady();
+
+    this.schedulePycCacheSave();
+  }
+
+  /**
+   * Save the pyc cache once the kernel is idle for a while, so that saving does not
+   * delay readiness nor compete with cell executions. Saving costs nothing when no
+   * module was compiled.
+   */
+  protected schedulePycCacheSave(delay = 1000): void {
+    if (!this.pycCache) {
+      return;
+    }
+    clearTimeout(this._pycCacheSaveTimer);
+    this._pycCacheSaveTimer = setTimeout(() => {
+      this.pycCache
+        ?.save()
+        .catch(e =>
+          console.warn('Failed to save the Python bytecode cache', e)
+        );
+    }, delay);
+  }
+
+  /**
+   * Create the cache of the Python bytecode compiled at runtime (see `PycCache`).
+   *
+   * Called after `initializeFileSystem` and before `initializeInterpreter`. Return
+   * `undefined` (the default) to disable it. Override it to enable the cache, or to
+   * use another storage (`IPycCacheStorage`) or `PycCache` implementation.
+   *
+   * Kernels which change the environment at runtime must call
+   * `this.pycCache?.invalidate()` before doing so.
+   */
+  protected async createPycCache(
+    options: IXeusWorkerKernel.IOptions
+  ): Promise<PycCache | undefined> {
+    return undefined;
+  }
+
+  /**
+   * Create the pyc cache and restore it into the FS.
+   */
+  private async restorePycCache(options: IXeusWorkerKernel.IOptions) {
+    try {
+      this.pycCache = await this.createPycCache(options);
+      await this.pycCache?.restore();
+    } catch (e) {
+      console.warn('Failed to restore the Python bytecode cache', e);
+    }
   }
 
   protected initializeLogger(
