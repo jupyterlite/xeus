@@ -61,29 +61,30 @@ export abstract class WebWorkerKernelBase implements IKernel {
   ): IXeusWorkerKernel | Remote<IXeusWorkerKernel>;
 
   /**
-   * Initialize the remote kernel
-   * @param options
+   * Initialize the remote kernel.
+   *
+   * Passes the wasm module compiled by a previous kernel of the same kind, if any;
+   * otherwise fetches the module compiled by this worker for the next one.
+   *
+   * @param options The kernel options
+   * @param extraInitOptions Additional options passed to the remote `initialize`
    */
-  protected async initRemote(options: WebWorkerKernelBase.IOptions) {
-    return this.initializeRemote(options, {
+  protected async initRemote(
+    options: WebWorkerKernelBase.IOptions,
+    extraInitOptions: { [key: string]: any } = {}
+  ): Promise<void> {
+    const initOptions = {
       baseUrl: PageConfig.getBaseUrl(),
       kernelId: this.id,
       mountDrive: options.mountDrive,
       kernelSpec: options.kernelSpec,
-      browsingContextId: options.browsingContextId
-    });
-  }
+      browsingContextId: options.browsingContextId,
+      ...extraInitOptions
+    };
 
-  /**
-   * Call `initialize` on the remote kernel.
-   *
-   * Passes the wasm module compiled by a previous kernel of the same kind, if any;
-   * otherwise fetches the module compiled by this worker for the next one.
-   */
-  protected async initializeRemote(
-    options: WebWorkerKernelBase.IOptions,
-    initOptions: IXeusWorkerKernel.IOptions & { [key: string]: any }
-  ): Promise<void> {
+    // argv[0] is the path of the kernel binary, which includes the environment
+    // name (xeus/<env>/bin/<kernel>.js): kernels of the same name in different
+    // environments do not share a module.
     const cacheKey = [
       PageConfig.getBaseUrl(),
       options.kernelSpec?.name,

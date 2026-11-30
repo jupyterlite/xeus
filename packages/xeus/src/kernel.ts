@@ -16,7 +16,6 @@ import { DriveContentsProcessor } from '@jupyterlite/services';
 
 import { WebWorkerKernelBase } from '@jupyterlite/xeus-core';
 import type { IEmpackXeusWorkerKernel } from './interfaces';
-import { PageConfig } from '@jupyterlab/coreutils';
 
 export class WebWorkerKernel extends WebWorkerKernelBase {
   /**
@@ -129,12 +128,7 @@ export class WebWorkerKernel extends WebWorkerKernelBase {
    * @param options
    */
   protected async initRemote(options: WebWorkerKernel.IOptions) {
-    return this.initializeRemote(options, {
-      baseUrl: PageConfig.getBaseUrl(),
-      kernelId: this.id,
-      mountDrive: options.mountDrive,
-      kernelSpec: options.kernelSpec,
-      browsingContextId: options.browsingContextId,
+    return super.initRemote(options, {
       empackEnvMetaLink: options.empackEnvMetaLink
     });
   }
