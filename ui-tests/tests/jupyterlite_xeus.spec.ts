@@ -179,6 +179,73 @@ test.describe('General Tests', () => {
     expect(await importBqplot(2)).toContain('ModuleNotFoundError');
   });
 
+  test('restarting the kernel reuses the compiled wasm module', async ({
+    page
+  }) => {
+    const wasmRequests: string[] = [];
+    page.context().on('request', request => {
+      if (/\/xeus\/env-default\/bin\/xpython\.wasm/.test(request.url())) {
+        wasmRequests.push(request.url());
+      }
+    });
+    const wasmWarnings: string[] = [];
+    page.on('console', message => {
+      const text = message.text();
+      if (
+        /Cannot reuse the compiled wasm module|Failed to instantiate the kernel wasm|Cannot get the compiled kernel wasm module/.test(
+          text
+        )
+      ) {
+        wasmWarnings.push(text);
+      }
+    });
+
+    await page.goto('lab/index.html');
+
+    const xpython = page
+      .locator('[title="Python 3.13 (XPython) [env-default]"]')
+      .first();
+    await xpython.click();
+    await page.locator('#jp-main-statusbar').getByText('Idle').waitFor();
+    await page.notebook.save();
+
+    await page.notebook.setCell(0, 'code', 'a = 1; print("before restart")');
+    await page.notebook.runCell(0);
+    expect((await page.notebook.getCellTextOutput(0))![0]).toContain(
+      'before restart'
+    );
+
+    const wasmRequestsBeforeRestart = wasmRequests.length;
+    expect(wasmRequestsBeforeRestart).toBeGreaterThan(0);
+
+    // Restart and wait for the new kernel to be ready
+    await page.evaluate(async () => {
+      const widget = (window as any).jupyterapp.shell.currentWidget;
+      await widget.sessionContext.session.kernel.restart();
+    });
+    await page.locator('#jp-main-statusbar').getByText('Idle').waitFor();
+
+    const output = await page.evaluate(async () => {
+      const widget = (window as any).jupyterapp.shell.currentWidget;
+      const kernel = widget.sessionContext.session.kernel;
+      let text = '';
+      const future = kernel.requestExecute({ code: 'print("a" in globals())' });
+      future.onIOPub = (msg: any) => {
+        if (msg.header.msg_type === 'stream') {
+          text += msg.content.text;
+        }
+      };
+      await future.done;
+      return text;
+    });
+    // The kernel was really restarted, and works
+    expect(output).toContain('False');
+
+    // The new worker instantiated the module compiled by the previous one
+    expect(wasmRequests.length).toBe(wasmRequestsBeforeRestart);
+    expect(wasmWarnings).toEqual([]);
+  });
+
   test('the kernel should have access to the file system', async ({ page }) => {
     await page.goto('lab/index.html');
 
