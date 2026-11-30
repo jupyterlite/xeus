@@ -20,9 +20,9 @@ import {
   showPipPackagesList,
   updatePackagesInEmscriptenFS
 } from '@emscripten-forge/mambajs-core';
-import { XeusRemoteKernelBase } from '@jupyterlite/xeus-core';
+import { PycCache, XeusRemoteKernelBase } from '@jupyterlite/xeus-core';
 import type { IEmpackXeusWorkerKernel } from './interfaces';
-import { envFingerprint, restorePycCache, savePycCache } from './pyc-cache';
+import { envFingerprint } from './pyc-cache';
 
 /**
  * Lazily load @emscripten-forge/mambajs.
@@ -193,49 +193,22 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
     this._pythonVersion = bootstrapped.pythonVersion;
     this._sharedLibs = bootstrapped.sharedLibs;
 
-    // Restore the Python bytecode compiled by a previous kernel (see pyc-cache.ts)
     this._envKey = envFingerprint(kernelSpec.envName, empackEnvMeta);
-    if (this._pythonVersion) {
-      try {
-        this._restoredPycs = await restorePycCache(this.Module, this._envKey);
-      } catch (e) {
-        console.warn('Failed to restore the Python bytecode cache', e);
-      }
-    }
   }
 
   /**
-   * Persist the Python bytecode compiled during startup for the next kernel.
+   * Enable the Python bytecode cache (see `PycCache`), keyed on the packed
+   * environment. Override to disable it or to use another storage.
    */
-  protected async afterKernelStarted(): Promise<void> {
-    if (!this._pythonVersion || !this._envKey || this._envModified) {
-      return;
+  protected async createPycCache(): Promise<PycCache | undefined> {
+    if (!this._pythonVersion || !this._envKey) {
+      return undefined;
     }
-    const root = `${this._prefix === '/' ? '' : this._prefix}/lib`;
-    await savePycCache(
-      this.Module,
-      this._envKey,
-      root,
-      this._restoredPycs.length
-    );
-  }
-
-  /**
-   * Called before the environment is changed at runtime (%conda / %pip).
-   *
-   * The restored pycs are "unchecked": Python would use them even if the
-   * package sources change. Remove them, Python recompiles what it needs.
-   */
-  private _onEnvironmentChange() {
-    this._envModified = true;
-    for (const path of this._restoredPycs) {
-      try {
-        this.Module.FS.unlink(path);
-      } catch {
-        // already gone
-      }
-    }
-    this._restoredPycs = [];
+    return new PycCache({
+      Module: this.Module,
+      key: this._envKey,
+      root: `${this._prefix === '/' ? '' : this._prefix}/lib`
+    });
   }
 
   /**
@@ -304,7 +277,8 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
   protected async install(options: IInstallationCommandOptions) {
     const { install, pipInstall } = await loadMambajs();
 
-    this._onEnvironmentChange();
+    // The restored pycs would shadow updated package sources
+    this.pycCache?.invalidate();
 
     let env: ILock;
 
@@ -336,7 +310,8 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
   ): Promise<void> {
     const { remove, pipUninstall } = await loadMambajs();
 
-    this._onEnvironmentChange();
+    // The restored pycs would shadow updated package sources
+    this.pycCache?.invalidate();
 
     let env: ILock;
 
@@ -416,8 +391,6 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
   }
 
   private _envKey = '';
-  private _envModified = false;
-  private _restoredPycs: string[] = [];
   private _emscriptenVersion: number | undefined = undefined;
   private _pythonVersion: number[] | undefined;
   private _prefix = '';
