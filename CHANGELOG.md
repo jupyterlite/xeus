@@ -2,6 +2,27 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 7.0.0
+
+([Full Changelog](https://github.com/jupyterlite/xeus/compare/@jupyterlite/xeus-core@6.0.0...53976a2d7958c6cf1b7f8d5d5ddc94d4f6a515f7))
+
+### Enhancements made
+
+- Reuse the compiled kernel wasm across kernel restarts [#382](https://github.com/jupyterlite/xeus/pull/382) ([@DerThorsten](https://github.com/DerThorsten), [@claude](https://github.com/claude), [@martinRenou](https://github.com/martinRenou))
+- Cache the Python bytecode compiled at runtime in IndexedDB [#381](https://github.com/jupyterlite/xeus/pull/381) ([@DerThorsten](https://github.com/DerThorsten), [@claude](https://github.com/claude), [@martinRenou](https://github.com/martinRenou))
+- Lazy-load the package solver in the kernel worker [#380](https://github.com/jupyterlite/xeus/pull/380) ([@DerThorsten](https://github.com/DerThorsten), [@claude](https://github.com/claude), [@martinRenou](https://github.com/martinRenou))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyterlite/xeus/graphs/contributors?from=2026-11-09&to=2026-11-30&type=c))
+
+@claude ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3Aclaude+updated%3A2026-11-09..2026-11-30&type=Issues)) | @DerThorsten ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3ADerThorsten+updated%3A2026-11-09..2026-11-30&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AmartinRenou+updated%3A2026-11-09..2026-11-30&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
 ## 6.0.0
 
 ([Full Changelog](https://github.com/jupyterlite/xeus/compare/@jupyterlite/xeus-core@5.1.0...6eec338c073b0ec0fa1d66dcfa3fc470009fc4e8))
@@ -29,8 +50,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/jupyterlite/xeus/graphs/contributors?from=2026-09-11&to=2026-11-09&type=c))
 
 @ianthomas23 ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3Aianthomas23+updated%3A2026-09-11..2026-11-09&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AmartinRenou+updated%3A2026-09-11..2026-11-09&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 5.1.0
 
