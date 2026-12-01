@@ -9,7 +9,7 @@ dependencies:
   - jupyter-builder >=1.0.0,<2
   - jupyterlab >=4.6,<5
   - mamba <2
-  - nodejs
+  - nodejs >=22.18
   - pip
   - pytest
   - python

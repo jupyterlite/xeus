@@ -35,6 +35,7 @@
         "prettier": "jlpm prettier:base --write --list-different",
         "prettier:base": "prettier \"**/*{.ts,.tsx,.js,.jsx,.css,.json,.md}\"",
         "prettier:check": "jlpm prettier:base --check",
+        "test": "lerna run test",
         "watch": "lerna run watch"
     },
     "devDependencies": {

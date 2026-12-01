@@ -4,6 +4,7 @@
 
 import type { IXeusWorkerKernel } from './interfaces';
 import type { PycCache } from './pyc-cache';
+import { getErrorMessage } from './errors';
 import type {
   ILogger,
   IInstallationCommandOptions,
@@ -12,24 +13,6 @@ import type {
   IListCommandOptions
 } from '@emscripten-forge/mambajs-core';
 import { waitRunDependencies, parse } from '@emscripten-forge/mambajs-core';
-
-declare namespace WebAssembly {
-  type ValueType = 'i32' | 'i64' | 'f32' | 'f64' | 'externref' | 'funcref';
-
-  interface ITagDescriptor {
-    parameters?: ValueType[];
-  }
-
-  class Tag {
-    constructor(descriptor: ITagDescriptor);
-  }
-
-  class Exception {
-    readonly tag: Tag;
-    getArg(tag: Tag, arg: number): any;
-    is(tag: Tag): boolean;
-  }
-}
 
 declare function createXeusModule(options: any): any;
 
@@ -92,55 +75,6 @@ export class XeusWorkerLoggerBase implements IXeusWorkerLogger {
   private _id: string;
   private _channel: BroadcastChannel;
   executionCount: number = 0;
-}
-
-/**
- * Get a readable message for an Emscripten `FS.ErrnoError`.
- *
- * Without ASSERTIONS (release builds), `FS.ErrnoError` does not extend `Error` and
- * only carries an `errno`, so it would otherwise be stringified as "[object Object]".
- * The `name` is checked instead of using `instanceof`, as each FS (e.g. PROXYFS)
- * has its own `ErrnoError` class.
- *
- * The errno name is looked up in `Module.ERRNO_CODES` when the kernel exposes it
- * (Emscripten does not export it by default, kernels like xeus-python do).
- */
-function getErrnoErrorMessage(e: any, Module: any): string {
-  let code: string | undefined = e.code;
-  if (!code && Module?.ERRNO_CODES) {
-    // First match, like Emscripten does: aliases (e.g. ENOTSUP) come after
-    code = Object.keys(Module.ERRNO_CODES).find(
-      key => Module.ERRNO_CODES[key] === e.errno
-    );
-  }
-  let msg = code
-    ? `ErrnoError: ${code} (errno ${e.errno})`
-    : `ErrnoError: errno ${e.errno}`;
-  if (typeof e.message === 'string' && e.message) {
-    msg += `: ${e.message}`;
-  }
-  return msg;
-}
-
-function getErrorMessage(e: any, Module: any): string {
-  if (typeof e === 'number') {
-    return Module.get_exception_message(e);
-  } else if (e instanceof WebAssembly.Exception) {
-    return Module.getExceptionMessage(e);
-  } else if (e?.name === 'ErrnoError' && typeof e.errno === 'number') {
-    return getErrnoErrorMessage(e, Module);
-  }
-
-  const msg = String(e);
-  if (msg === '[object Object]') {
-    // Plain object thrown: show its content rather than "[object Object]"
-    try {
-      return JSON.stringify(e) ?? msg;
-    } catch {
-      // e.g. circular structure
-    }
-  }
-  return msg;
 }
 
 /**
