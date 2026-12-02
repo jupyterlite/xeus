@@ -2,6 +2,26 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 7.1.0
+
+([Full Changelog](https://github.com/jupyterlite/xeus/compare/@jupyterlite/xeus-core@7.0.0...17f3e6d915f2126d52aa2620d8e50b69764c15c6))
+
+### Enhancements made
+
+- Update untarjs + mambajs: Handle files metadata [#386](https://github.com/jupyterlite/xeus/pull/386) ([@martinRenou](https://github.com/martinRenou))
+- Make errors human readable [#385](https://github.com/jupyterlite/xeus/pull/385) ([@martinRenou](https://github.com/martinRenou))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyterlite/xeus/graphs/contributors?from=2026-11-30&to=2026-12-02&type=c))
+
+@martinRenou ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AmartinRenou+updated%3A2026-11-30..2026-12-02&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
 ## 7.0.0
 
 ([Full Changelog](https://github.com/jupyterlite/xeus/compare/@jupyterlite/xeus-core@6.0.0...53976a2d7958c6cf1b7f8d5d5ddc94d4f6a515f7))
@@ -20,8 +40,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/jupyterlite/xeus/graphs/contributors?from=2026-11-09&to=2026-11-30&type=c))
 
 @claude ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3Aclaude+updated%3A2026-11-09..2026-11-30&type=Issues)) | @DerThorsten ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3ADerThorsten+updated%3A2026-11-09..2026-11-30&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AmartinRenou+updated%3A2026-11-09..2026-11-30&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 6.0.0
 
