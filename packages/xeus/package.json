@@ -39,7 +39,7 @@
         "@emscripten-forge/mambajs": "^0.25.0",
         "@jupyterlab/coreutils": "^6.5.0",
         "@jupyterlab/services": "^7.5.0",
-        "@jupyterlite/services": "^0.7 || ^0.8",
+        "@jupyterlite/services": "^0.7 || ^0.8 || ^0.9",
         "@jupyterlite/xeus-core": "^7.1.0",
         "@lumino/coreutils": "^2",
         "@lumino/signaling": "^2",
