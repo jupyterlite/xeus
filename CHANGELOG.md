@@ -2,6 +2,25 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 7.1.1
+
+([Full Changelog](https://github.com/jupyterlite/xeus/compare/@jupyterlite/xeus-core@7.1.0...f9b945a162a6f45611393461c31a7aa222308813))
+
+### Maintenance and upkeep improvements
+
+- Allow jupyterlite-core 0.9.0 [#387](https://github.com/jupyterlite/xeus/pull/387) ([@jtpio](https://github.com/jtpio), [@martinRenou](https://github.com/martinRenou))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyterlite/xeus/graphs/contributors?from=2026-12-02&to=2026-12-08&type=c))
+
+@jtpio ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3Ajtpio+updated%3A2026-12-02..2026-12-08&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AmartinRenou+updated%3A2026-12-02..2026-12-08&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
 ## 7.1.0
 
 ([Full Changelog](https://github.com/jupyterlite/xeus/compare/@jupyterlite/xeus-core@7.0.0...17f3e6d915f2126d52aa2620d8e50b69764c15c6))
@@ -19,8 +38,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/jupyterlite/xeus/graphs/contributors?from=2026-11-30&to=2026-12-02&type=c))
 
 @martinRenou ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AmartinRenou+updated%3A2026-11-30..2026-12-02&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 7.0.0
 
