@@ -169,7 +169,7 @@ export abstract class XeusRemoteKernelBase {
   }
 
   async initialize(options: IXeusWorkerKernel.IOptions): Promise<void> {
-    const { baseUrl, browsingContextId, kernelSpec } = options;
+    const { baseUrl, browsingContextId, kernelId, kernelSpec } = options;
 
     this.logger = this.initializeLogger(options);
 
@@ -194,6 +194,7 @@ export abstract class XeusRemoteKernelBase {
       await this.restorePycCache(options);
       await this.initializeInterpreter(options);
       this.initializeStdin(baseUrl, browsingContextId);
+      this.initializeControl(baseUrl, browsingContextId, kernelId);
 
       // If Emscripten 4.x +, we cannot fallback to instanciate the Module a second time
       // So from that version all kernels must take argv
@@ -313,6 +314,31 @@ export abstract class XeusRemoteKernelBase {
     baseUrl: string,
     browsingContextId: string
   ): void;
+
+  /**
+   * Add get_control_message function to globalThis that blocks until the next
+   * control message is received and returns it, or returns an object of the
+   * form { error: "Error explanation" } if it cannot be received.
+   * This function is called by xeus-lite's
+   * xdebugger_emscripten::process_control_message, while the kernel is busy
+   * (e.g. a debugger stopped at a breakpoint).
+   *
+   * By default, control messages cannot be received while the kernel is busy.
+   *
+   * @param baseUrl The base URL of the application
+   * @param browsingContextId The id of the browsing context of the kernel
+   * @param kernelId The id of the kernel
+   */
+  protected initializeControl(
+    baseUrl: string,
+    browsingContextId: string,
+    kernelId: string
+  ): void {
+    globalThis.get_control_message = () => ({
+      error:
+        'Control messages cannot be received while the kernel is busy: this requires cross-origin isolation (SharedArrayBuffer) or a service worker'
+    });
+  }
 
   /**
    * Setup custom Emscripten FileSystem

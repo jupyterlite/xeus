@@ -135,6 +135,26 @@ const kernelPlugin: JupyterFrontEndPlugin<void> = {
   ): void => {
     const contentsManager = app.serviceManager.contents;
 
+    // Without SharedArrayBuffer, a kernel stopped at a breakpoint gets the debug
+    // requests through the service worker (/api/debugger/xeus), whose handler gets
+    // them from the kernel. Requires @jupyterlite/apputils >= 0.9.
+    const runningKernels = new Map<string, WebWorkerKernel>();
+    const debuggerViaServiceWorker =
+      !crossOriginIsolated &&
+      typeof (serviceWorker as any)?.registerDebuggerHandler === 'function';
+    if (debuggerViaServiceWorker) {
+      (serviceWorker as any).registerDebuggerHandler(
+        'xeus',
+        async (data: { kernelId: string }): Promise<any> => {
+          const kernel = runningKernels.get(data?.kernelId);
+          if (kernel === undefined) {
+            return { error: `No xeus kernel with id '${data?.kernelId}'` };
+          }
+          return await kernel.processControlRequest();
+        }
+      );
+    }
+
     const registerKernelSpecs = (
       kernels: { item: IKernelListItem; spec: any }[]
     ): void => {
@@ -148,6 +168,18 @@ const kernelPlugin: JupyterFrontEndPlugin<void> = {
         kernelspec.name = kernel;
         kernelspec.dir = kernel;
         kernelspec.envName = env_name;
+
+        if (
+          !crossOriginIsolated &&
+          !debuggerViaServiceWorker &&
+          kernelspec.metadata?.debugger
+        ) {
+          // The kernel cannot get the debug requests while it is stopped
+          // without SharedArrayBuffer or service worker (see processControlRequest).
+          // If the service worker turns out not to control the page, the kernel
+          // does not advertise a debugger in its kernel_info_reply.
+          kernelspec.metadata.debugger = false;
+        }
 
         if (duplicateNames.includes(kernel)) {
           // Ensure kernelspec.name and display_name are unique.
@@ -198,14 +230,25 @@ const kernelPlugin: JupyterFrontEndPlugin<void> = {
               ? await empackEnvMetaFile.getLink(spec)
               : '';
 
-            return new WebWorkerKernel({
+            const kernel = new WebWorkerKernel({
               ...options,
               contentsManager,
               mountDrive,
               kernelSpec: spec,
               empackEnvMetaLink: link,
-              browsingContextId: serviceWorker?.browsingContextId || ''
+              browsingContextId: serviceWorker?.browsingContextId || '',
+              // Same condition as for the drive: the requests of the worker go
+              // through the service worker only if it controls the page.
+              controlViaServiceWorker: debuggerViaServiceWorker && mountDrive
             });
+            runningKernels.set(kernel.id, kernel);
+            kernel.disposed.connect(() => {
+              // A restarted kernel keeps its id: do not remove its successor.
+              if (runningKernels.get(kernel.id) === kernel) {
+                runningKernels.delete(kernel.id);
+              }
+            });
+            return kernel;
           }
         });
       }

@@ -122,9 +122,90 @@ export abstract class WebWorkerKernelBase implements IKernel {
   }
 
   async handleMessage(msg: KernelMessage.IMessage): Promise<void> {
+    // The worker waiting in processControlRequest cannot get messages any other way.
+    if (
+      msg.channel === 'control' &&
+      (this._busy > 0 || this._controlDelegate !== undefined)
+    ) {
+      this._handleControlMessageWhileBusy(msg);
+      return;
+    }
+
     this._parent = msg;
     this._parentHeader = msg.header;
-    await this._sendMessageToWorker(msg);
+
+    // input_reply messages answer the worker while it is busy (they are sent
+    // outside of the message queue): they don't make it busy.
+    if (msg.channel === 'control' || msg.header.msg_type === 'input_reply') {
+      await this._sendMessageToWorker(msg);
+      return;
+    }
+
+    // While the worker processes this message, it cannot process another one:
+    // control messages are kept here, for the kernel to get them through
+    // processControlRequest if it needs them meanwhile (e.g. a debugger stopped
+    // at a breakpoint), else sent to the worker once it is done.
+    // A kernel can run a cell after processMessage returns (xeus-python runs
+    // it as an asyncio task, e.g. to support top-level await): it is busy until
+    // the execute_reply.
+    let execution: PromiseDelegate<void> | undefined;
+    if (msg.header.msg_type === 'execute_request') {
+      execution = new PromiseDelegate<void>();
+      this._executions.set(msg.header.msg_id, execution);
+    }
+    this._busy++;
+    try {
+      await this._sendMessageToWorker(msg);
+      await execution?.promise;
+    } finally {
+      this._executions.delete(msg.header.msg_id);
+      if (this._busy === 1) {
+        await this._flushControlMessages();
+      }
+      this._busy--;
+    }
+  }
+
+  /**
+   * Get the next control message, waiting for it if needed.
+   *
+   * Called on behalf of the worker while it is busy: through SharedArrayBuffer (see
+   * `IXeusWorkerKernel.processControlRequest`), or through the service worker.
+   */
+  processControlRequest(): Promise<KernelMessage.IMessage> {
+    const msg = this._controlMessages.shift();
+    if (msg !== undefined) {
+      return Promise.resolve(msg);
+    }
+    this._controlDelegate = new PromiseDelegate<KernelMessage.IMessage>();
+    return this._controlDelegate.promise;
+  }
+
+  private _handleControlMessageWhileBusy(msg: KernelMessage.IMessage): void {
+    const delegate = this._controlDelegate;
+    if (delegate !== undefined) {
+      this._controlDelegate = undefined;
+      delegate.resolve(msg);
+    } else {
+      this._controlMessages.push(msg);
+    }
+  }
+
+  /**
+   * Send the control messages that arrived while the worker was busy, and
+   * that the kernel did not get through processControlRequest.
+   */
+  private async _flushControlMessages(): Promise<void> {
+    let msg: KernelMessage.IMessage | undefined;
+    while ((msg = this._controlMessages.shift()) !== undefined) {
+      this._parent = msg;
+      this._parentHeader = msg.header;
+      try {
+        await this._sendMessageToWorker(msg);
+      } catch (e) {
+        console.error('Failed to send a control message to the kernel', e);
+      }
+    }
   }
 
   protected processWorkerMessage(msg: any) {
@@ -158,6 +239,7 @@ export abstract class WebWorkerKernelBase implements IKernel {
               }
             });
           this.sendMessage(errorMessage);
+          this._endExecution(parentHeaderValue?.msg_id);
         }
 
         const message = KernelMessage.createMessage<KernelMessage.IStreamMsg>({
@@ -180,7 +262,37 @@ export abstract class WebWorkerKernelBase implements IKernel {
 
     msg.header.session = this.parentHeader?.session ?? '';
     msg.session = this.parentHeader?.session ?? '';
+
+    if (
+      msg.header.msg_type === 'kernel_info_reply' &&
+      !this.canReceiveControlWhileBusy
+    ) {
+      // The kernel could not get the debug requests while it is stopped.
+      // Protocol >= 5.5 advertises the debugger in supported_features.
+      if (msg.content?.debugger) {
+        msg.content.debugger = false;
+      }
+      if (Array.isArray(msg.content?.supported_features)) {
+        msg.content.supported_features = msg.content.supported_features.filter(
+          (feature: string) => feature !== 'debugger'
+        );
+      }
+    }
+
     this.sendMessage(msg);
+
+    if (msg.header.msg_type === 'execute_reply') {
+      this._endExecution(msg.parent_header?.msg_id);
+    }
+  }
+
+  /**
+   * End the execution of the execute_request `msgId` (see handleMessage).
+   */
+  private _endExecution(msgId: string | undefined): void {
+    if (msgId !== undefined) {
+      this._executions.get(msgId)?.resolve();
+    }
   }
 
   private async _sendMessageToWorker(msg: any): Promise<void> {
@@ -243,6 +355,11 @@ export abstract class WebWorkerKernelBase implements IKernel {
       return;
     }
     this.worker.terminate();
+    // The terminated worker will not reply anymore.
+    for (const execution of this._executions.values()) {
+      execution.resolve();
+    }
+    this._executions.clear();
     (this.worker as any) = null;
     (this.remoteKernel as any) = null;
     this._isDisposed = true;
@@ -307,6 +424,17 @@ export abstract class WebWorkerKernelBase implements IKernel {
   protected worker: Worker;
   protected sendMessage: IKernel.SendMessage;
   protected inputDelegate = new PromiseDelegate<KernelMessage.IInputReplyMsg>();
+
+  /**
+   * Whether the worker can get control messages while it is busy (see
+   * `processControlRequest`). If not, the kernel does not advertise a debugger.
+   */
+  protected canReceiveControlWhileBusy = false;
+
+  private _busy = 0;
+  private _executions = new Map<string, PromiseDelegate<void>>();
+  private _controlMessages: KernelMessage.IMessage[] = [];
+  private _controlDelegate: PromiseDelegate<KernelMessage.IMessage> | undefined;
 
   private _parentHeader:
     | KernelMessage.IHeader<KernelMessage.MessageType>
