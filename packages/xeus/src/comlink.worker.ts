@@ -86,6 +86,31 @@ export class XeusComlinkKernel extends EmpackedXeusRemoteKernel {
       }
     };
   }
+
+  protected initializeControl(
+    baseUrl: string,
+    browsingContextId: string,
+    kernelId: string
+  ): void {
+    globalThis.get_control_message = (): any => {
+      // Ask the front-end for the next control message via the service worker, and
+      // block until it is received (e.g. the next debug request while the kernel is
+      // stopped at a breakpoint).
+      try {
+        const xhr = new XMLHttpRequest();
+        const url = URLExt.join(baseUrl, '/api/debugger/xeus');
+        xhr.open('POST', url, false); // Synchronous XMLHttpRequest
+        xhr.send(JSON.stringify({ browsingContextId, data: { kernelId } }));
+        // The service worker may return an error instead of a control message, which
+        // is passed as is to the kernel.
+        return JSON.parse(xhr.response as string);
+      } catch (err) {
+        return {
+          error: `Failed to get the next control message via service worker: ${err}`
+        };
+      }
+    };
+  }
 }
 
 const worker = new XeusComlinkKernel();
