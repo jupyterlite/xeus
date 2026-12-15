@@ -39,17 +39,21 @@ test.describe('General Tests', () => {
     }
   });
 
+  // One notebook per test: starting a xeus-cpp kernel and running a notebook takes
+  // around 30s on CI, two of them in a single test get too close to the 60s timeout
   test('xeus-cpp should execute code', async ({ page }) => {
     await page.goto('lab/index.html');
 
-    let notebook = 'cpp.ipynb';
-
-    await page.notebook.open(notebook);
+    await page.notebook.open('cpp.ipynb');
     await page.notebook.runCellByCell();
+  });
 
-    notebook = 'cpp-third-party-libs.ipynb';
+  test('xeus-cpp should execute code using third party libraries', async ({
+    page
+  }) => {
+    await page.goto('lab/index.html');
 
-    await page.notebook.open(notebook);
+    await page.notebook.open('cpp-third-party-libs.ipynb');
     await page.notebook.runCellByCell();
   });
 

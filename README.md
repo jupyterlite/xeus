@@ -14,7 +14,6 @@ Currently supported kernels are:
 - [xeus-lua](https://github.com/jupyter-xeus/xeus-lua)
 - [xeus-r](https://github.com/jupyter-xeus/xeus-r)
 - [xeus-cpp](https://github.com/compiler-research/xeus-cpp)
-- [xeus-nelson](https://github.com/jupyter-xeus/xeus-nelson)
 - [xeus-javascript](https://github.com/jupyter-xeus/xeus-javascript)
 
 ## Quickstart
@@ -35,7 +34,7 @@ You can install `jupyterlite-xeus` with conda/mamba
 mamba install -c conda-forge jupyterlite-xeus
 ```
 
-Or with `pip` (you must install micromamba 2.0.5):
+Or with `pip`:
 
 ```
 pip install jupyterlite-xeus

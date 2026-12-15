@@ -14,7 +14,6 @@ A non-exhaustive list of supported kernels:
 - [xeus-lua](https://github.com/jupyter-xeus/xeus-lua)
 - [xeus-r](https://github.com/jupyter-xeus/xeus-r)
 - [xeus-cpp](https://github.com/compiler-research/xeus-cpp)
-- [xeus-nelson](https://github.com/jupyter-xeus/xeus-nelson)
 - [xeus-javascript](https://github.com/jupyter-xeus/xeus-javascript)
 - [xeus-octave](https://github.com/jupyter-xeus/xeus-octave)
 
@@ -121,7 +120,7 @@ You can install `jupyterlite-xeus` with conda/mamba
 mamba install -c conda-forge jupyterlite-xeus
 ```
 
-Or with `pip` (you must install micromamba 2.0.5):
+Or with `pip`:
 
 ```
 pip install jupyterlite-xeus
@@ -139,7 +138,6 @@ channels:
 dependencies:
   - xeus-python
   - xeus-lua
-  - xeus-nelson
   - numpy
   - matplotlib
   - pillow
@@ -148,7 +146,7 @@ dependencies:
       - ipycanvas
 ```
 
-You can then run the usual `jupyter lite build` or `voici my-notebook.ipynb`. The `environment.yml` file will be picked-up automatically by `jupyterlite-xeus`, installing `xeus-python`, `xeus-lua`, `xeus-nelson` and some useful Python packages into the user environment.
+You can then run the usual `jupyter lite build` or `voici my-notebook.ipynb`. The `environment.yml` file will be picked-up automatically by `jupyterlite-xeus`, installing `xeus-python`, `xeus-lua` and some useful Python packages into the user environment.
 
 ## Features
 
@@ -198,7 +196,7 @@ Learn more in [](./environment.md)
 
 ### Mounting additional files
 
-To copy additional files and directories into the virtual filesystem of the xeus-lite kernels you can use the `--XeusAddon.mount` option.
+To copy additional files and directories into the virtual filesystem of the xeus-lite kernels you can use the `--XeusAddon.mounts` option.
 Each mount is specified as a pair of paths separated by a colon `:`. The first path is the path to the file or directory on the host machine, the second path is the path to the file or directory in the virtual filesystem of the kernel.
 
 ```bash

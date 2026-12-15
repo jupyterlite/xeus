@@ -5,7 +5,6 @@ channels:
   - conda-forge/label/jupyterlite_core_alpha
 
 dependencies:
-  - micromamba
   - pip
   - nodejs >=22
   - click

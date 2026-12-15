@@ -42,6 +42,6 @@ You can mount extra directories into the kernel using the mounts option:
 
 ```bash
 jupyter lite build  \
-        --XeusAddon.mounts="mypackage:/lib/python3.11/site-packages/mypackage"
-        --XeusAddon.mounts="hispackage:/lib/python3.11/site-packages/hispackage"
+        --XeusAddon.mounts="mypackage:/lib/python3.13/site-packages/mypackage" \
+        --XeusAddon.mounts="hispackage:/lib/python3.13/site-packages/hispackage"
 ```

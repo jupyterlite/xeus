@@ -25,13 +25,19 @@ from jupyterlite_core.constants import (
 )
 from traitlets import Bool, Callable, Enum, List, Unicode
 
-from .create_conda_env import (
+from .environment import (
     DEFAULT_PLATFORM,
     PLATFORMS,
-    create_conda_env_from_env_file,
-    create_conda_env_from_specs,
+    build_local_wheels,
+    check_pure_python_wheel,
+    download_packages,
+    extract_build_assets,
+    local_wheel_lock_entry,
+    pack_mount,
+    resolve_channels,
+    solve_environment,
+    split_dependencies,
 )
-from .constants import EXTENSION_NAME, DEFAULT_CHANNELS
 
 from empack.pack import (
     DEFAULT_CONFIG_PATH,
@@ -43,15 +49,26 @@ from empack.pack import (
 from empack.file_patterns import PkgFileFilter, pkg_file_filter_from_yaml
 
 EMPACK_ENV_META = "empack_env_meta.json"
+XEUS_ENV_META = "xeus_env.json"
+
+# Environments created from an environment file: solved by mambajs, packages are served as-is
+ENV_TYPE_MAMBAJS = "mambajs"
+# Environments from a local prefix (e.g. created with micromamba): packages are packed with empack
+ENV_TYPE_EMPACK = "empack"
 
 
-def get_kernel_binaries(path):
+def get_kernel_binaries(path, prefix):
     """Return paths to the kernel binaries (js, wasm, and optionally data) if they exist, else None."""
     json_file = path / "kernel.json"
     if json_file.exists():
         kernel_spec = json.loads(json_file.read_text(**UTF8))
         argv = kernel_spec.get("argv")
         kernel_binary = argv[0]
+
+        # The kernel binary path is absolute in a relocated prefix, but packages extracted
+        # without relocation contain a placeholder path: look for it in the prefix bin dir
+        if not Path(kernel_binary + ".js").exists():
+            kernel_binary = str(Path(prefix) / "bin" / Path(kernel_binary).name)
 
         kernel_binary_js = Path(kernel_binary + ".js")
         kernel_binary_wasm = Path(kernel_binary + ".wasm")
@@ -86,7 +103,7 @@ class XeusAddon(FederatedExtensionAddon):
         None,
         config=True,
         allow_none=True,
-        description="The path or URL to the empack config file",
+        description="The path or URL to the empack config file. Only used with the `prefix` option.",
     )
 
     environment_file = ListLike(
@@ -114,6 +131,31 @@ class XeusAddon(FederatedExtensionAddon):
         description="The platform used when creating the environment from an environment file",
     )
 
+    package_download = Enum(
+        ["build", "runtime"],
+        "build",
+        config=True,
+        description=(
+            "When to download the packages of environments created from an environment file. "
+            "'build': packages are downloaded at build time and served by the static server "
+            "alongside JupyterLite. "
+            "'runtime': the kernel downloads the packages from their conda channels / PyPI in "
+            "the browser. Local pip packages and mounts are still served by the static server. "
+            "This does not apply to the `prefix` option, whose packages are always packed with "
+            "empack and served by the static server."
+        ),
+    )
+
+    cache_dir = Unicode(
+        None,
+        allow_none=True,
+        config=True,
+        description=(
+            "Directory where downloaded packages are cached. Defaults to the "
+            "JUPYTERLITE_XEUS_CACHE_DIR environment variable, or the user cache directory."
+        ),
+    )
+
     mount_jupyterlite_content = Bool(
         None,
         allow_none=True,
@@ -131,7 +173,7 @@ class XeusAddon(FederatedExtensionAddon):
         None,
         allow_none=True,
         config=True,
-        description="Factory to generate package download URL from package metadata. This is used to load python packages from external host",
+        description="Factory to generate package download URL from package metadata. This is used to load python packages from external host. Only used with the `prefix` option.",
     )
 
     def __init__(self, *args, **kwargs):
@@ -158,6 +200,11 @@ class XeusAddon(FederatedExtensionAddon):
         self.prefixes = {}
         self.specs = {}
         self.channels = {}
+        # Environments created from environment files with mambajs, by env name
+        self.mambajs_envs = {}
+        # Names of the JupyterLab extensions already copied, several environments
+        # can ship the same extension
+        self.copied_extensions = set()
         if not self.prefix:
             for environment_file in self.environment_file:
                 env_name, prefix = self.create_prefix(Path(self.manager.lite_dir) / environment_file)
@@ -248,7 +295,6 @@ class XeusAddon(FederatedExtensionAddon):
         return channels
 
     def create_prefix(self, env_file: Path):
-        # read the environment file
         root_prefix = Path(self.cwd_name) / "_env"
 
         with open(env_file, "r") as file:
@@ -256,16 +302,37 @@ class XeusAddon(FederatedExtensionAddon):
 
         env_name = yaml_content["name"]
         env_prefix = root_prefix / "envs" / env_name
-        dependencies = yaml_content.get("dependencies", [])
-        conda_packages = []
-        for item in dependencies:
-            if isinstance(item, str):
-                conda_packages.append(item)
-        self.specs[env_name] = conda_packages
-        self.channels[env_name] = yaml_content.get("channels", self.default_channels)
+        specs, pip_specs, local_pip_packages = split_dependencies(
+            yaml_content, env_file.parent
+        )
+        channels = resolve_channels(yaml_content, self.default_channels)
+        self.specs[env_name] = specs
+        self.channels[env_name] = channels
 
-        create_conda_env_from_env_file(
-            root_prefix, yaml_content, env_file.parent, platform=self.platform
+        lock = solve_environment(
+            env_name,
+            specs,
+            pip_specs,
+            channels,
+            self.platform,
+            root_prefix / "locks",
+            log=self.log,
+        )
+
+        files = download_packages(lock, cache_dir=self.cache_dir, log=self.log)
+
+        local_wheels = build_local_wheels(
+            local_pip_packages, root_prefix / "wheels" / env_name, log=self.log
+        )
+        for wheel in local_wheels:
+            check_pure_python_wheel(wheel)
+
+        # Packages are installed in the browser, here we only extract the kernels and
+        # JupyterLab extensions
+        extract_build_assets([*files.values(), *local_wheels], env_prefix)
+
+        self.mambajs_envs[env_name] = dict(
+            lock=lock, files=files, local_wheels=local_wheels
         )
 
         return env_name, env_prefix
@@ -282,10 +349,15 @@ class XeusAddon(FederatedExtensionAddon):
         all_kernels = []
         # find all folders in the kernelspec path
         for kernel_dir in kernel_spec_path.iterdir():
-            kernel_binaries = get_kernel_binaries(kernel_dir)
+            kernel_binaries = get_kernel_binaries(kernel_dir, prefix)
             if kernel_binaries:
                 kernel_js, kernel_wasm, kernel_data = kernel_binaries
-                all_kernels.append(dict(kernel=kernel_dir.name, env_name=env_name))
+                env_type = (
+                    ENV_TYPE_MAMBAJS if env_name in self.mambajs_envs else ENV_TYPE_EMPACK
+                )
+                all_kernels.append(
+                    dict(kernel=kernel_dir.name, env_name=env_name, env_type=env_type)
+                )
                 # take care of each kernel
                 yield from self.copy_kernel(env_name, prefix, kernel_dir, kernel_wasm, kernel_js, kernel_data)
 
@@ -306,8 +378,11 @@ class XeusAddon(FederatedExtensionAddon):
                 ],
             )
 
-        # pack prefix packages
-        yield from self.pack_prefix(env_name, prefix)
+        if env_name in self.mambajs_envs:
+            yield from self.serve_mambajs_env(env_name)
+        else:
+            # pack prefix packages
+            yield from self.pack_prefix(env_name, prefix)
 
         return all_kernels
 
@@ -457,7 +532,63 @@ class XeusAddon(FederatedExtensionAddon):
             **pack_kwargs,
         )
 
-        # Pack user defined mount points
+        # Pack mount points
+        for outname, host_path, mount_path in self.mount_points():
+            if host_path.is_dir():
+                pack_directory(
+                    host_dir=host_path,
+                    mount_dir=mount_path,
+                    outname=outname,
+                    outdir=out_path,
+                )
+            else:
+                pack_file(
+                    host_file=host_path,
+                    mount_dir=mount_path,
+                    outname=outname,
+                    outdir=out_path,
+                )
+
+            add_tarfile_to_env_meta(
+                env_meta_filename=out_path / EMPACK_ENV_META, tarfile=out_path / outname
+            )
+
+        # copy all the packages to the packages dir
+        # (this is shared between multiple kernels in the same environment)
+        for pkg_path in out_path.iterdir():
+            if pkg_path.name.endswith(".tar.gz"):
+                yield dict(
+                    name=f"xeus:{env_name}:copy:{pkg_path.name}",
+                    actions=[(self.copy_one, [pkg_path, packages_dir / pkg_path.name])],
+                )
+
+        # write specs to empack_env_meta.json
+        env_meta = {"specs": self.specs[env_name], "channels": self.channels[env_name]}
+
+        yield dict(
+            name=f"xeus:{env_name}:update_env_file:{EMPACK_ENV_META}",
+            actions=[
+                (
+                    self.update_empack_meta,
+                    [
+                        out_path / EMPACK_ENV_META,
+                        env_meta,
+                    ],
+                ),
+                (
+                    self.copy_one,
+                    [
+                        out_path / EMPACK_ENV_META,
+                        env_dir / EMPACK_ENV_META,
+                    ],
+                )
+            ],
+
+        )
+
+    def mount_points(self):
+        """Validate the mount points, returns a list of (outname, host_path, mount_path)."""
+        mount_points = []
         for mount_index, mount in enumerate(self.mounts):
             if mount.count(":") != 1:
                 raise ValueError(
@@ -478,81 +609,74 @@ class XeusAddon(FederatedExtensionAddon):
                     f"Mount point '/files' is reserved for jupyterlite content. Cannot mount {mount}"
                 )
 
-            outname = f"mount_{mount_index}.tar.gz"
-
-            if host_path.is_dir():
-                pack_directory(
-                    host_dir=host_path,
-                    mount_dir=mount_path,
-                    outname=outname,
-                    outdir=out_path,
-                )
-            elif host_path.is_file():
-                pack_file(
-                    host_file=host_path,
-                    mount_dir=mount_path,
-                    outname=outname,
-                    outdir=out_path,
-                )
-            else:
+            if not host_path.is_dir() and not host_path.is_file():
                 raise ValueError(
                     f"host_path {host_path} needs to be a file or a directory"
                 )
 
-            add_tarfile_to_env_meta(
-                env_meta_filename=out_path / EMPACK_ENV_META, tarfile=out_path / outname
-            )
+            mount_points.append((f"mount_{mount_index}.tar.gz", host_path, mount_path))
 
-        # Pack JupyterLite content if enabled
+        # Mount JupyterLite content if enabled
         # If we only build a voici output, mount jupyterlite content into the kernel by default
         if self.mount_jupyterlite_content or (
             list(self.manager.apps) == ["voici"]
             and self.mount_jupyterlite_content is None
         ):
-            contents_dir = self.manager.output_dir / "files"
-
-            outname = f"mount_{len(self.mounts)}.tar.gz"
-
-            pack_directory(
-                host_dir=contents_dir,
-                mount_dir="/files",
-                outname=outname,
-                outdir=out_path,
-            )
-
-            add_tarfile_to_env_meta(
-                env_meta_filename=out_path / EMPACK_ENV_META, tarfile=out_path / outname
-            )
-
-        # copy all the packages to the packages dir
-        # (this is shared between multiple kernels in the same environment)
-        for pkg_path in out_path.iterdir():
-            if pkg_path.name.endswith(".tar.gz"):
-                yield dict(
-                    name=f"xeus:{env_name}:copy:{pkg_path.name}",
-                    actions=[(self.copy_one, [pkg_path, packages_dir / pkg_path.name])],
+            mount_points.append(
+                (
+                    f"mount_{len(self.mounts)}.tar.gz",
+                    Path(self.manager.output_dir) / "files",
+                    Path("/files"),
                 )
+            )
 
-        # write specs to empack_env_meta.json
+        return mount_points
+
+    def serve_mambajs_env(self, env_name):
+        """Serve an environment solved by mambajs: its lock, its mount points and,
+        depending on `package_download`, its packages (as they are, without repacking)."""
+        env = self.mambajs_envs[env_name]
+        env_dir = self.xeus_output_dir / env_name
+        packages_dir = env_dir / "kernel_packages"
+
+        out_path = Path(self.cwd_name) / "mambajs_env" / env_name
+        out_path.mkdir(parents=True, exist_ok=True)
+
+        lock = json.loads(json.dumps(env["lock"]))
+
+        to_copy = []
+        if self.package_download == "build":
+            to_copy.extend(env["files"].items())
+
+        # Local packages are not available from any channel, they are always served.
+        # Their URL is relative to the packages directory
+        for wheel in env["local_wheels"]:
+            lock.setdefault("pipPackages", {})[wheel.name] = local_wheel_lock_entry(wheel)
+            to_copy.append((wheel.name, wheel))
+
+        mounts = []
+        for outname, host_path, mount_path in self.mount_points():
+            pack_mount(host_path, mount_path, out_path / outname)
+            mounts.append({"name": outname, "filename": outname})
+            to_copy.append((outname, out_path / outname))
+
+        for filename, path in to_copy:
+            yield dict(
+                name=f"xeus:{env_name}:copy:{filename}",
+                actions=[(self.copy_one, [path, packages_dir / filename])],
+            )
+
+        env_meta = {
+            "package_download": self.package_download,
+            "mounts": mounts,
+            "lock": lock,
+        }
+        env_meta_file = out_path / XEUS_ENV_META
+        env_meta_file.write_text(json.dumps(env_meta, indent=2), **UTF8)
+
         yield dict(
-            name=f"xeus:{env_name}:update_env_file:{EMPACK_ENV_META}",
-            actions=[
-                (
-                    self.update_empack_meta,
-                    [
-                        out_path / EMPACK_ENV_META,
-                        {"specs": self.specs[env_name], "channels": self.channels[env_name]},
-                    ],
-                ),
-                (
-                    self.copy_one,
-                    [
-                        out_path / EMPACK_ENV_META,
-                        env_dir / EMPACK_ENV_META,
-                    ],
-                )
-            ],
-
+            name=f"xeus:{env_name}:copy:{XEUS_ENV_META}",
+            actions=[(self.copy_one, [env_meta_file, env_dir / XEUS_ENV_META])],
         )
 
     def copy_jupyterlab_extensions_from_prefix(self, prefix):
@@ -599,6 +723,10 @@ class XeusAddon(FederatedExtensionAddon):
         """
         pkg_path = pkg_json.parent
         stem = json.loads(pkg_json.read_text(**UTF8))["name"]
+        if stem in self.copied_extensions:
+            self.log.info(f"[xeus] {stem} is in more than one environment, copying it once")
+            return
+        self.copied_extensions.add(stem)
         dest = self.output_extensions / stem
         file_dep = [
             p

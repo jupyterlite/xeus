@@ -2,8 +2,9 @@
 
 import json
 import os
-from tempfile import TemporaryDirectory
 from pathlib import Path
+import shutil
+import subprocess
 import tarfile
 
 import pytest
@@ -37,19 +38,20 @@ def test_python_env_from_file_1():
     assert os.path.isfile(env_path / "bin/xlua.js")
     assert os.path.isfile(env_path / "bin/xlua.wasm")
 
-    # Checking pip packages
-    assert os.path.isdir(env_path / "lib/python3.13")
-    assert os.path.isdir(env_path / "lib/python3.13/site-packages")
-    assert os.path.isdir(env_path / "lib/python3.13/site-packages/ipywidgets")
-    assert os.path.isdir(env_path / "lib/python3.13/site-packages/ipycanvas")
-    assert os.path.isdir(env_path / "lib/python3.13/site-packages/py2vega")
+    # Only the files needed at build time are extracted, packages are installed by mambajs
+    assert not (env_path / "lib/python3.13").exists()
 
-    # Checking labextensions
+    # Checking pip packages, they are resolved by mambajs with their dependencies
+    lock = addon.mambajs_envs[env_name]["lock"]
+    assert {pkg["name"] for pkg in lock["pipPackages"].values()} == {"ipycanvas", "py2vega", "gast"}
+    assert any(pkg["name"] == "ipywidgets" for pkg in lock["packages"].values())
+
+    # Checking labextensions, from conda packages and from wheels
     assert os.path.isdir(
         env_path
         / "share/jupyter/labextensions/@jupyter-widgets/jupyterlab-manager"
     )
-    assert os.path.isdir(env_path / "share/jupyter/labextensions/ipycanvas")
+    assert os.path.isfile(env_path / "share/jupyter/labextensions/ipycanvas/package.json")
 
 
 def test_python_env_from_file_3():
@@ -69,12 +71,8 @@ def test_python_env_from_file_3():
     env_path = Path(addon.prefixes[env_name])
     assert env_path.is_dir()
 
-    assert os.path.isdir(
-        env_path / "lib/python3.13/site-packages/test_package"
-    )
-    assert os.path.isfile(
-        env_path / "lib/python3.13/site-packages/test_package/hey.py"
-    )
+    local_wheels = addon.mambajs_envs[env_name]["local_wheels"]
+    assert [wheel.name for wheel in local_wheels] == ["test_package-0.1.0-py3-none-any.whl"]
 
 
 def test_python_env_from_file_2():
@@ -85,7 +83,8 @@ def test_python_env_from_file_2():
     addon = XeusAddon(manager)
     addon.environment_file = "environment-2.yml"
 
-    with pytest.raises(RuntimeError, match="Cannot install binary PyPI package"):
+    # mambajs refuses to install packages from PyPI that are not compiled for WASM
+    with pytest.raises(RuntimeError, match="Cannot install 'numpy' from PyPI"):
         for step in addon.post_build(manager):
             pass
 
@@ -125,7 +124,7 @@ def test_mount_point():
     env_name = "xeus-python-kernel-1"
     assert env_name in addon.prefixes
 
-    outpath = Path(addon.cwd_name) / "packed_env" / env_name
+    outpath = Path(addon.cwd_name) / "mambajs_env" / env_name
 
     with tarfile.open(outpath / "mount_0.tar.gz", "r") as fobj:
         names = fobj.getnames()
@@ -207,15 +206,20 @@ def test_multiple_envs():
     assert action[1] == target_path / env_name_cpp / "bin" / "xcpp.data"
 
     for env_name_tmp in [env_name_py_lua, env_name_cpp]:
-        update_cp_env_steps = steps.get(f"xeus:{env_name_tmp}:update_env_file:empack_env_meta.json")
-        assert update_cp_env_steps is not None
+        env_meta_step = steps.get(f"xeus:{env_name_tmp}:copy:xeus_env.json")
+        assert env_meta_step is not None
 
-        update_action_args = update_cp_env_steps["actions"][0][1]
-        expected_tmp_path = update_action_args[0]
-        assert expected_tmp_path.name == "empack_env_meta.json"
+        copy_action_args = env_meta_step["actions"][0][1]
+        assert copy_action_args[0].name == "xeus_env.json"
+        assert copy_action_args[1] == target_path / env_name_tmp / "xeus_env.json"
 
-        copy_action_args = update_cp_env_steps["actions"][1][1]
-        assert copy_action_args[1] == target_path / env_name_tmp / "empack_env_meta.json"
+        # No empack involved for environment files
+        assert f"xeus:{env_name_tmp}:update_env_file:empack_env_meta.json" not in steps
+
+    # The kernels know how their environment was built
+    kernels_step = steps[f"copy:{Path(addon.cwd_name) / 'kernels.json'}"]
+    kernels = json.loads(kernels_step["actions"][0][1][0].read_text())
+    assert {k["env_type"] for k in kernels} == {"mambajs"}
 
     # kernel_packages (one directory per env)
     ## packages that are in py_lua env but not cpp env
@@ -239,6 +243,22 @@ def test_multiple_envs():
         filename = match[0].split(':')[-1]  # e.g. xeus-cpp-0.6.0-h18da88b_1.tar.gz
         action = steps[match[0]]["actions"][0][1]
         assert action[1] == target_path / env_name_cpp / "kernel_packages" / filename
+
+
+def test_multiple_envs_with_same_extension():
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    # Both environments ship @jupyter-widgets/jupyterlab-manager
+    addon.environment_file = ["environment-1.yml", "environment-widgets.yml"]
+
+    names = [step["name"] for step in addon.post_build(manager)]
+
+    # doit refuses tasks with the same name
+    assert len(names) == len(set(names))
+    assert "xeus:copy:ext:@jupyter-widgets/jupyterlab-manager" in names
 
 
 @pytest.mark.parametrize(
@@ -268,9 +288,11 @@ def test_platform(platform):
     assert os.path.isfile(env_path / "bin/xlua.wasm")
 
     # Check the package was resolved for the requested platform
-    records = list((env_path / "conda-meta").glob("xeus-lua-*.json"))
-    assert len(records) == 1
-    assert json.loads(records[0].read_text())["subdir"] == expected_platform
+    lock = addon.mambajs_envs[env_name]["lock"]
+    assert lock["platform"] == expected_platform
+    xeus_lua = [pkg for pkg in lock["packages"].values() if pkg["name"] == "xeus-lua"]
+    assert len(xeus_lua) == 1
+    assert xeus_lua[0]["subdir"] == expected_platform
 
 
 def test_platform_invalid():
@@ -282,3 +304,195 @@ def test_platform_invalid():
 
     with pytest.raises(TraitError):
         addon.platform = "linux-64"
+
+
+def _env_meta(steps, env_name):
+    step = steps[f"xeus:{env_name}:copy:xeus_env.json"]
+    return json.loads(step["actions"][0][1][0].read_text())
+
+
+def test_build_package_download():
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.environment_file = "environment-3.yml"
+
+    steps = {}
+    for step in addon.post_build(manager):
+        steps[step["name"]] = step
+
+    env_name = "xeus-cpp-env"
+    meta = _env_meta(steps, env_name)
+    assert meta["package_download"] == "build"
+    assert meta["mounts"] == []
+
+    # All the packages of the lock are served as they are
+    lock = meta["lock"]
+    assert lock["specs"] == ["xeus-cpp"]
+    copied = {
+        name.split(":")[-1]
+        for name in steps
+        if name.startswith(f"xeus:{env_name}:copy:") and not name.endswith("xeus_env.json")
+    }
+    assert copied == set(lock["packages"])
+    for filename in copied:
+        src, dest = steps[f"xeus:{env_name}:copy:{filename}"]["actions"][0][1]
+        assert src.is_file()
+        assert dest.parent.name == "kernel_packages"
+
+
+def test_runtime_package_download():
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.environment_file = "environment-3.yml"
+    addon.package_download = "runtime"
+
+    steps = {}
+    for step in addon.post_build(manager):
+        steps[step["name"]] = step
+
+    env_name = "xeus-cpp-env"
+    target_path = Path(__file__).parent / "_output" / "xeus"
+
+    # The env is still installed at build time, to get the kernels
+    env_path = Path(addon.prefixes[env_name])
+    assert os.path.isfile(env_path / "bin/xcpp.js")
+    assert f"copy:{env_name}:xcpp20:binaries" in steps
+
+    # But packages are not served, only the env metadata
+    copied = [name for name in steps if name.startswith(f"xeus:{env_name}:copy:")]
+    assert copied == [f"xeus:{env_name}:copy:xeus_env.json"]
+
+    meta_step = steps[f"xeus:{env_name}:copy:xeus_env.json"]
+    assert meta_step["actions"][0][1][1] == target_path / env_name / "xeus_env.json"
+
+    meta = _env_meta(steps, env_name)
+    assert meta["package_download"] == "runtime"
+    assert meta["lock"]["platform"] == "emscripten-wasm32"
+    assert any(pkg["name"] == "xeus-cpp" for pkg in meta["lock"]["packages"].values())
+
+
+def test_runtime_package_download_local_package():
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.environment_file = "test_package/environment-3.yml"
+    addon.package_download = "runtime"
+    addon.mounts = [f"{(Path(__file__).parent / 'environment-1.yml').resolve()}:/share"]
+
+    steps = {}
+    for step in addon.post_build(manager):
+        steps[step["name"]] = step
+
+    env_name = "xeus-python-kernel-3"
+
+    # Only the local package and the mount are served
+    copied = sorted(
+        name.split(":")[-1]
+        for name in steps
+        if name.startswith(f"xeus:{env_name}:copy:")
+    )
+    assert copied == ["mount_0.tar.gz", "test_package-0.1.0-py3-none-any.whl", "xeus_env.json"]
+
+    meta = _env_meta(steps, env_name)
+    assert meta["mounts"] == [{"name": "mount_0.tar.gz", "filename": "mount_0.tar.gz"}]
+    local = meta["lock"]["pipPackages"]["test_package-0.1.0-py3-none-any.whl"]
+    assert local["name"] == "test_package"
+    assert local["version"] == "0.1.0"
+    # Relative to the served packages directory
+    assert local["url"] == "test_package-0.1.0-py3-none-any.whl"
+    assert any(pkg["name"] == "numpy" for pkg in meta["lock"]["packages"].values())
+
+
+def test_local_binary_package_fails(tmp_path):
+    # A local package compiled for the host cannot run in the browser
+    package = tmp_path / "binary_package"
+    (package / "binary_package").mkdir(parents=True)
+    (package / "binary_package" / "__init__.py").write_text("")
+    (package / "binary_package" / "lib.so").write_text("")
+    (package / "pyproject.toml").write_text(
+        """[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "binary_package"
+version = "0.1.0"
+"""
+    )
+    env_file = tmp_path / "environment.yml"
+    env_file.write_text(
+        """name: xeus-binary
+dependencies:
+  - python
+  - pip:
+    - ./binary_package
+"""
+    )
+
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.environment_file = str(env_file)
+
+    with pytest.raises(RuntimeError, match="Cannot install binary PyPI package"):
+        for step in addon.post_build(manager):
+            pass
+
+
+@pytest.mark.skipif(shutil.which("micromamba") is None, reason="micromamba is not installed")
+def test_prefix(tmp_path):
+    """Prefixes created beforehand with micromamba can still be used, they are packed with empack"""
+    prefix = tmp_path / "xeus-cpp-env"
+    subprocess.run(
+        [
+            "micromamba",
+            "create",
+            "--yes",
+            "--prefix",
+            str(prefix),
+            "--platform=emscripten-wasm32",
+            "-c",
+            "https://prefix.dev/emscripten-forge-4x",
+            "-c",
+            "https://prefix.dev/conda-forge",
+            "xeus-cpp",
+        ],
+        check=True,
+    )
+
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.prefix = str(prefix)
+
+    steps = {}
+    for step in addon.post_build(manager):
+        steps[step["name"]] = step
+
+    env_name = prefix.name
+    assert addon.specs[env_name] == ["xeus-cpp"]
+    assert addon.channels[env_name] == [
+        "https://prefix.dev/emscripten-forge-4x",
+        "https://prefix.dev/conda-forge",
+    ]
+    assert f"copy:{env_name}:xcpp20:binaries" in steps
+    assert any(
+        name.startswith(f"xeus:{env_name}:copy:xeus-cpp-") and name.endswith(".tar.gz")
+        for name in steps
+    )
+    assert f"xeus:{env_name}:update_env_file:empack_env_meta.json" in steps
+    kernels_step = steps[f"copy:{Path(addon.cwd_name) / 'kernels.json'}"]
+    kernels = json.loads(kernels_step["actions"][0][1][0].read_text())
+    assert {k["env_type"] for k in kernels} == {"empack"}

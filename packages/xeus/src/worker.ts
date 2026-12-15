@@ -6,6 +6,7 @@ import { URLExt } from '@jupyterlab/coreutils';
 import type { IEmpackEnvMeta, TSharedLibsMap } from '@emscripten-forge/mambajs';
 import type * as Mambajs from '@emscripten-forge/mambajs';
 import type {
+  IEmpackEnvMetaMountPoint,
   ILock,
   IInstallationCommandOptions,
   IListCommandOptions,
@@ -15,6 +16,8 @@ import {
   empackLockToMambajsLock,
   bootstrapEmpackPackedEnvironment,
   bootstrapPython,
+  installMountPointToEmscriptenFS,
+  installPackagesToEmscriptenFS,
   loadSharedLibs,
   showPackagesList,
   showPipPackagesList,
@@ -23,6 +26,38 @@ import {
 import { PycCache, XeusRemoteKernelBase } from '@jupyterlite/xeus-core';
 import type { IEmpackXeusWorkerKernel } from './interfaces';
 import { envFingerprint } from './pyc-cache';
+
+/**
+ * Metadata of an environment created from an environment file and solved by
+ * mambajs at build time (xeus_env.json).
+ */
+interface IXeusEnvMeta {
+  /**
+   * The mambajs lock of the environment. Pip packages with a relative URL
+   * (local pip packages) are served in the packages directory.
+   */
+  lock: ILock;
+
+  /**
+   * Whether packages were downloaded at build time (and are served in the
+   * packages directory), or must be downloaded at runtime from their channels.
+   */
+  package_download: 'build' | 'runtime';
+
+  /**
+   * The mount points, served in the packages directory.
+   */
+  mounts: IEmpackEnvMetaMountPoint[];
+}
+
+/**
+ * Files installed by a bootstrap.
+ */
+interface IBootstrapped {
+  paths: { [key: string]: string };
+  pythonVersion?: number[];
+  sharedLibs: TSharedLibsMap;
+}
 
 /**
  * Lazily load @emscripten-forge/mambajs.
@@ -158,13 +193,93 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
       kernelSpec.dir
     );
 
-    const empackEnvMetaLocation = empackEnvMetaLink || kernelRootUrl;
-    const packagesJsonUrl = `${empackEnvMetaLocation}/empack_env_meta.json`;
+    // Directory containing the environment metadata
+    const envMetaLocation = empackEnvMetaLink || kernelRootUrl;
     this._pkgRootUrl = URLExt.join(
       baseUrl,
       `xeus/${kernelSpec.envName}/kernel_packages`
     );
-    const empackEnvMeta = (await fetchJson(packagesJsonUrl)) as IEmpackEnvMeta;
+
+    if (kernelSpec.envType === 'mambajs') {
+      await this._initializeMambajsEnvironment(
+        `${envMetaLocation}/xeus_env.json`,
+        kernelSpec
+      );
+    } else {
+      await this._initializeEmpackEnvironment(
+        `${envMetaLocation}/empack_env_meta.json`,
+        kernelSpec
+      );
+    }
+  }
+
+  /**
+   * Initialize an environment solved by mambajs at build time.
+   */
+  private async _initializeMambajsEnvironment(
+    envMetaUrl: string,
+    kernelSpec: any
+  ): Promise<void> {
+    const envMeta = (await fetchJson(envMetaUrl)) as IXeusEnvMeta;
+
+    // Local pip packages are served next to the other packages, with a relative URL
+    const pipPackages: ILock['pipPackages'] = {};
+    for (const [filename, pkg] of Object.entries(envMeta.lock.pipPackages)) {
+      pipPackages[filename] = {
+        ...pkg,
+        url: new URL(pkg.url, `${this._pkgRootUrl}/`).href
+      };
+    }
+    this._lock = { ...envMeta.lock, pipPackages };
+
+    if (this.Module.FS === undefined) {
+      console.warn(
+        `Cannot initialize the file-system of ${kernelSpec.dir} since it wasn't compiled with FS support.`
+      );
+      return;
+    }
+
+    this._prefix = '/';
+
+    if (envMeta.mounts.length) {
+      await installMountPointToEmscriptenFS({
+        mountPoints: envMeta.mounts,
+        pkgRootUrl: this._pkgRootUrl,
+        Module: this.Module,
+        logger: this.logger
+      });
+    }
+
+    // Without pkgRootUrl, conda packages are downloaded from their channel and
+    // pip packages from their URL
+    this._setBootstrapped(
+      await installPackagesToEmscriptenFS({
+        packages: {
+          packages: this._lock.packages,
+          pipPackages: this._lock.pipPackages
+        },
+        channels: this._lock.channelInfo,
+        pkgRootUrl:
+          envMeta.package_download === 'build' ? this._pkgRootUrl : undefined,
+        Module: this.Module,
+        logger: this.logger,
+        pythonVersion: this._pythonVersion
+      })
+    );
+
+    this._envKey = envFingerprint(kernelSpec.envName, {
+      packages: lockFingerprintEntries(this._lock)
+    });
+  }
+
+  /**
+   * Initialize an environment packed by empack (from a local prefix).
+   */
+  private async _initializeEmpackEnvironment(
+    empackEnvMetaUrl: string,
+    kernelSpec: any
+  ): Promise<void> {
+    const empackEnvMeta = (await fetchJson(empackEnvMetaUrl)) as IEmpackEnvMeta;
 
     this._lock = empackLockToMambajsLock({
       empackEnvMeta,
@@ -180,20 +295,24 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
 
     this._prefix = empackEnvMeta.prefix;
 
-    const bootstrapped = await bootstrapEmpackPackedEnvironment({
-      empackEnvMeta,
-      lock: this._lock,
-      pkgRootUrl: this._pkgRootUrl,
-      Module: this.Module,
-      logger: this.logger,
-      pythonVersion: this._pythonVersion
-    });
+    this._setBootstrapped(
+      await bootstrapEmpackPackedEnvironment({
+        empackEnvMeta,
+        lock: this._lock,
+        pkgRootUrl: this._pkgRootUrl,
+        Module: this.Module,
+        logger: this.logger,
+        pythonVersion: this._pythonVersion
+      })
+    );
 
+    this._envKey = envFingerprint(kernelSpec.envName, empackEnvMeta);
+  }
+
+  private _setBootstrapped(bootstrapped: IBootstrapped): void {
     this._paths = bootstrapped.paths;
     this._pythonVersion = bootstrapped.pythonVersion;
     this._sharedLibs = bootstrapped.sharedLibs;
-
-    this._envKey = envFingerprint(kernelSpec.envName, empackEnvMeta);
   }
 
   /**
@@ -401,6 +520,26 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
   private _kernelSharedLibs = new Set<string>();
   private _lock: ILock;
   private _paths = {};
+}
+
+/**
+ * Lock packages as entries for the environment fingerprint.
+ */
+function lockFingerprintEntries(lock: ILock) {
+  return [
+    ...Object.entries(lock.packages).map(([filename, pkg]) => ({
+      name: pkg.name,
+      version: pkg.version,
+      build: pkg.build,
+      filename
+    })),
+    ...Object.entries(lock.pipPackages).map(([filename, pkg]) => ({
+      name: pkg.name,
+      version: pkg.version,
+      build: 'pip',
+      filename
+    }))
+  ];
 }
 
 export namespace XeusRemoteKernel {
