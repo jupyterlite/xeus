@@ -24,10 +24,13 @@ classifiers = [
 ]
 dependencies = [
     "empack>=5.1.1,<7",
+    "mambajs>=0.25.1,<0.26",
+    "platformdirs",
     "traitlets",
     "jupyterlite-core>=0.7.0,<0.10.0",
     "pyyaml",
     "requests",
+    "zstandard; python_version < '3.14'",
 ]
 dynamic = ["version", "description", "authors", "urls", "keywords"]
 

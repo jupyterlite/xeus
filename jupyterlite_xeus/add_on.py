@@ -25,13 +25,16 @@ from jupyterlite_core.constants import (
 )
 from traitlets import Bool, Callable, Enum, List, Unicode
 
-from .create_conda_env import (
+from .environment import (
     DEFAULT_PLATFORM,
     PLATFORMS,
-    create_conda_env_from_env_file,
-    create_conda_env_from_specs,
+    build_local_wheels,
+    install_lock,
+    install_wheel,
+    resolve_channels,
+    solve_environment,
+    split_dependencies,
 )
-from .constants import EXTENSION_NAME, DEFAULT_CHANNELS
 
 from empack.pack import (
     DEFAULT_CONFIG_PATH,
@@ -114,6 +117,31 @@ class XeusAddon(FederatedExtensionAddon):
         description="The platform used when creating the environment from an environment file",
     )
 
+    package_download = Enum(
+        ["build", "runtime"],
+        "build",
+        config=True,
+        description=(
+            "When to download the packages of environments created from an environment file. "
+            "'build': packages are downloaded at build time, filtered and packed with empack, and "
+            "served by the static server alongside JupyterLite. "
+            "'runtime': only the environment lock is shipped, and the kernel downloads the packages "
+            "from their conda channels / PyPI in the browser. Local pip packages and mounts are "
+            "still packed and served by the static server. "
+            "This does not apply to the `prefix` option, which always packs the prefix packages."
+        ),
+    )
+
+    cache_dir = Unicode(
+        None,
+        allow_none=True,
+        config=True,
+        description=(
+            "Directory where downloaded packages are cached. Defaults to the "
+            "JUPYTERLITE_XEUS_CACHE_DIR environment variable, or the user cache directory."
+        ),
+    )
+
     mount_jupyterlite_content = Bool(
         None,
         allow_none=True,
@@ -158,6 +186,10 @@ class XeusAddon(FederatedExtensionAddon):
         self.prefixes = {}
         self.specs = {}
         self.channels = {}
+        # mambajs locks of the environments that are downloaded at runtime
+        self.runtime_locks = {}
+        # Prefixes containing only the local pip packages, packed for runtime-downloaded envs
+        self.local_prefixes = {}
         if not self.prefix:
             for environment_file in self.environment_file:
                 env_name, prefix = self.create_prefix(Path(self.manager.lite_dir) / environment_file)
@@ -248,7 +280,6 @@ class XeusAddon(FederatedExtensionAddon):
         return channels
 
     def create_prefix(self, env_file: Path):
-        # read the environment file
         root_prefix = Path(self.cwd_name) / "_env"
 
         with open(env_file, "r") as file:
@@ -256,17 +287,46 @@ class XeusAddon(FederatedExtensionAddon):
 
         env_name = yaml_content["name"]
         env_prefix = root_prefix / "envs" / env_name
-        dependencies = yaml_content.get("dependencies", [])
-        conda_packages = []
-        for item in dependencies:
-            if isinstance(item, str):
-                conda_packages.append(item)
-        self.specs[env_name] = conda_packages
-        self.channels[env_name] = yaml_content.get("channels", self.default_channels)
-
-        create_conda_env_from_env_file(
-            root_prefix, yaml_content, env_file.parent, platform=self.platform
+        specs, pip_specs, local_pip_packages = split_dependencies(
+            yaml_content, env_file.parent
         )
+        channels = resolve_channels(yaml_content, self.default_channels)
+        self.specs[env_name] = specs
+        self.channels[env_name] = channels
+
+        lock = solve_environment(
+            env_name,
+            specs,
+            pip_specs,
+            channels,
+            self.platform,
+            root_prefix / "locks",
+            log=self.log,
+        )
+
+        python_version = install_lock(
+            lock, env_prefix, cache_dir=self.cache_dir, log=self.log
+        )
+
+        local_wheels = build_local_wheels(
+            local_pip_packages, root_prefix / "wheels" / env_name, log=self.log
+        )
+        if local_wheels and python_version is None:
+            raise RuntimeError(
+                "Python needs to be installed for installing pip dependencies"
+            )
+        for wheel in local_wheels:
+            install_wheel(wheel, env_prefix, python_version, allow_binary=False)
+
+        if self.package_download == "runtime":
+            self.runtime_locks[env_name] = lock
+
+            # Local packages are not available from any channel, so we serve them
+            local_prefix = root_prefix / "local" / env_name
+            local_prefix.mkdir(parents=True, exist_ok=True)
+            for wheel in local_wheels:
+                install_wheel(wheel, local_prefix, python_version, allow_binary=False)
+            self.local_prefixes[env_name] = local_prefix
 
         return env_name, env_prefix
 
@@ -449,8 +509,9 @@ class XeusAddon(FederatedExtensionAddon):
         if self.package_url_factory is not None:
             pack_kwargs["package_url_factory"] = self.package_url_factory
 
+        # For runtime-downloaded environments, only the local packages are packed
         pack_env(
-            env_prefix=prefix,
+            env_prefix=self.local_prefixes.get(env_name, prefix),
             relocate_prefix="/",
             outdir=out_path,
             use_cache=False,
@@ -534,6 +595,10 @@ class XeusAddon(FederatedExtensionAddon):
                 )
 
         # write specs to empack_env_meta.json
+        env_meta = {"specs": self.specs[env_name], "channels": self.channels[env_name]}
+        if env_name in self.runtime_locks:
+            env_meta["lock"] = self.runtime_locks[env_name]
+
         yield dict(
             name=f"xeus:{env_name}:update_env_file:{EMPACK_ENV_META}",
             actions=[
@@ -541,7 +606,7 @@ class XeusAddon(FederatedExtensionAddon):
                     self.update_empack_meta,
                     [
                         out_path / EMPACK_ENV_META,
-                        {"specs": self.specs[env_name], "channels": self.channels[env_name]},
+                        env_meta,
                     ],
                 ),
                 (

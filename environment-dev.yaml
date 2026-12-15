@@ -8,7 +8,7 @@ dependencies:
   - hatch-nodejs-version
   - jupyter-builder >=1.0.0,<2
   - jupyterlab >=4.6,<5
-  - mamba <2
+  - mambajs >=0.25.1,<0.26
   - nodejs >=22.18
   - pip
   - pytest

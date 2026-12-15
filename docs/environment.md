@@ -28,6 +28,8 @@ Then you only need to build JupyterLite:
 jupyter lite build
 ```
 
+The environment is solved using [mambajs](https://github.com/emscripten-forge/mambajs), the same solver that is used for installing packages dynamically in the kernel. If the environment file does not specify any channel, `https://prefix.dev/emscripten-forge-4x` and `https://prefix.dev/conda-forge` are used, unless you provide other channels with the `--XeusAddon.default_channels` option.
+
 You can also pick another name for that environment file (_e.g._ `custom.yml`), by doing so, you will need to specify that name to xeus-python:
 
 ```
@@ -72,6 +74,20 @@ jupyter lite build --XeusAddon.environment_file=environment-python.yml --XeusAdd
 
 This allows e.g. to make multiple xeus-python kernels available, with a different set of packages.
 
+### Downloading packages at build time or at runtime
+
+By default, packages are downloaded at build time (they are cached locally, in the user cache directory or in the directory given by `--XeusAddon.cache_dir` or the `JUPYTERLITE_XEUS_CACHE_DIR` environment variable). Their files are filtered (see the `empack_config` option) and packed with empack, and the resulting packages are served by your static server alongside JupyterLite. This makes your deployment self-contained.
+
+Alternatively, you can make the kernel download the packages in the browser, directly from their conda channels and from PyPI:
+
+```
+jupyter lite build --XeusAddon.package_download=runtime
+```
+
+In that case, only the environment lock is shipped with your deployment, which makes it much lighter. The kernel binaries and the JupyterLab extensions of the environment are still installed at build time. Local pip packages and mount points (see below) are still packed and served by your static server, since they are not available from any channel. Note that the `empack_config` filtering does not apply to packages downloaded at runtime.
+
+This option only applies to environments created from environment files, not to the `prefix` option.
+
 ### pip packages
 
 ⚠ This feature is experimental. You won't have the same user-experience as when using conda/mamba in a "normal" setup ⚠
@@ -80,11 +96,11 @@ This allows e.g. to make multiple xeus-python kernels available, with a differen
 
 There are a couple of limitations that you should be aware of:
 
-- it can **only** install **pure Python packages** (Python code + data files)
-- it **does not install the package dependencies**, you should make sure to install them yourself using conda-forge/emscripten-forge.
+- packages from PyPI are resolved by mambajs together with their dependencies. Packages that are not pure Python can only be installed if a wheel compiled for WASM is available, otherwise you need to install them from emscripten-forge instead
+- local Python packages (see below) can **only** be **pure Python packages** (Python code + data files), and their dependencies are **not installed**: you should make sure to install them yourself
 - it does not work (yet?) using `-r requirements.txt` in your environment file
 
-For example, if you were to install `ipycanvas` from PyPI, you would need to install the ipycanvas dependencies for it to work (`pillow`, `numpy` and `ipywidgets`):
+For example, you can install `ipycanvas` from PyPI, its dependencies that are already provided by conda packages (`pillow`, `numpy` and `ipywidgets`) are not reinstalled from PyPI:
 
 ```yaml
 name: xeus-python-kernel

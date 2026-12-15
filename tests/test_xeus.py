@@ -2,7 +2,6 @@
 
 import json
 import os
-from tempfile import TemporaryDirectory
 from pathlib import Path
 import tarfile
 
@@ -85,7 +84,8 @@ def test_python_env_from_file_2():
     addon = XeusAddon(manager)
     addon.environment_file = "environment-2.yml"
 
-    with pytest.raises(RuntimeError, match="Cannot install binary PyPI package"):
+    # mambajs refuses to install packages from PyPI that are not compiled for WASM
+    with pytest.raises(RuntimeError, match="Cannot install 'numpy' from PyPI"):
         for step in addon.post_build(manager):
             pass
 
@@ -282,3 +282,158 @@ def test_platform_invalid():
 
     with pytest.raises(TraitError):
         addon.platform = "linux-64"
+
+
+def _run_action(step, index):
+    func, args = step["actions"][index]
+    func(*args)
+
+
+def test_runtime_package_download():
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.environment_file = "environment-3.yml"
+    addon.package_download = "runtime"
+
+    steps = {}
+    for step in addon.post_build(manager):
+        steps[step["name"]] = step
+
+    env_name = "xeus-cpp-env"
+    target_path = Path(__file__).parent / "_output" / "xeus"
+
+    # The env is still installed at build time, to get the kernels
+    env_path = Path(addon.prefixes[env_name])
+    assert os.path.isfile(env_path / "bin/xcpp.js")
+    assert f"copy:{env_name}:xcpp20:binaries" in steps
+
+    # But conda packages are not served
+    assert not any(name.startswith(f"xeus:{env_name}:copy:") for name in steps)
+
+    # The lock is shipped in empack_env_meta.json
+    meta_step = steps[f"xeus:{env_name}:update_env_file:empack_env_meta.json"]
+    _run_action(meta_step, 0)
+    meta_path = meta_step["actions"][0][1][0]
+    meta = json.loads(meta_path.read_text())
+    assert meta["packages"] == []
+    assert meta["specs"] == ["xeus-cpp"]
+    lock = meta["lock"]
+    assert lock["platform"] == "emscripten-wasm32"
+    assert any(pkg["name"] == "xeus-cpp" for pkg in lock["packages"].values())
+
+    assert meta_step["actions"][1][1][1] == target_path / env_name / "empack_env_meta.json"
+
+
+def test_runtime_package_download_local_package():
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.environment_file = "test_package/environment-3.yml"
+    addon.package_download = "runtime"
+
+    steps = {}
+    for step in addon.post_build(manager):
+        steps[step["name"]] = step
+
+    env_name = "xeus-python-kernel-3"
+
+    # The local package is installed in the build prefix
+    env_path = Path(addon.prefixes[env_name])
+    assert os.path.isfile(
+        env_path / "lib/python3.13/site-packages/test_package/hey.py"
+    )
+
+    # Only the local package is packed and served
+    copied = [
+        name.split(":")[-1]
+        for name in steps
+        if name.startswith(f"xeus:{env_name}:copy:")
+    ]
+    assert len(copied) == 1
+    assert copied[0].startswith("test_package-")
+
+    meta_step = steps[f"xeus:{env_name}:update_env_file:empack_env_meta.json"]
+    _run_action(meta_step, 0)
+    meta = json.loads(meta_step["actions"][0][1][0].read_text())
+    # (empack may list pip packages twice, they are deduplicated by filename in the frontend)
+    assert {pkg["filename"] for pkg in meta["packages"]} == {"test_package-0.1.0-pip.tar.gz"}
+    assert meta["packages"][0]["channel"] == "PyPi"
+    assert any(pkg["name"] == "numpy" for pkg in meta["lock"]["packages"].values())
+
+
+def test_local_binary_package_fails(tmp_path):
+    # A local package compiled for the host cannot run in the browser
+    package = tmp_path / "binary_package"
+    (package / "binary_package").mkdir(parents=True)
+    (package / "binary_package" / "__init__.py").write_text("")
+    (package / "binary_package" / "lib.so").write_text("")
+    (package / "pyproject.toml").write_text(
+        """[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "binary_package"
+version = "0.1.0"
+"""
+    )
+    env_file = tmp_path / "environment.yml"
+    env_file.write_text(
+        """name: xeus-binary
+dependencies:
+  - python
+  - pip:
+    - ./binary_package
+"""
+    )
+
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.environment_file = str(env_file)
+
+    with pytest.raises(RuntimeError, match="Cannot install binary PyPI package"):
+        for step in addon.post_build(manager):
+            pass
+
+
+def test_prefix():
+    """Prefixes created beforehand (e.g. with micromamba) can still be used"""
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    # Create a prefix
+    addon = XeusAddon(manager)
+    addon.environment_file = "environment-3.yml"
+    for step in addon.post_build(manager):
+        pass
+    prefix = Path(addon.prefixes["xeus-cpp-env"])
+    (prefix / "conda-meta" / "history").write_text(
+        "==> 2026-01-01 00:00:00 <==\n"
+        "# cmd: micromamba create -n xeus-cpp-env -c https://prefix.dev/emscripten-forge-4x -c conda-forge xeus-cpp\n"
+        "# update specs: ['xeus-cpp']\n"
+    )
+
+    # Keep a reference to the first addon, which owns the temporary directory of the prefix
+    prefix_addon = addon
+    addon = XeusAddon(manager)
+    addon.prefix = str(prefix)
+
+    steps = {}
+    for step in addon.post_build(manager):
+        steps[step["name"]] = step
+
+    env_name = prefix.name
+    assert addon.specs[env_name] == ["xeus-cpp"]
+    assert addon.channels[env_name] == ["https://prefix.dev/emscripten-forge-4x", "conda-forge"]
+    assert f"copy:{env_name}:xcpp20:binaries" in steps
+    assert any(name.startswith(f"xeus:{env_name}:copy:xeus-cpp-") for name in steps)
+    assert prefix_addon.prefixes["xeus-cpp-env"] == prefix

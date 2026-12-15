@@ -35,7 +35,7 @@ You can install `jupyterlite-xeus` with conda/mamba
 mamba install -c conda-forge jupyterlite-xeus
 ```
 
-Or with `pip` (you must install micromamba 2.0.5):
+Or with `pip`:
 
 ```
 pip install jupyterlite-xeus
