@@ -1,8 +1,7 @@
 name: xeus-kernel-docs
 channels:
-  - https://repo.mamba.pm/emscripten-forge
+  - https://prefix.dev/emscripten-forge-4x
   - https://prefix.dev/conda-forge
 dependencies:
   - xeus-lua
   - xeus-javascript
-  - xeus-nelson

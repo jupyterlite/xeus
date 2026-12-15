@@ -8,7 +8,6 @@ dependencies:
   - hatch-nodejs-version
   - jupyter-builder >=1.0.0,<2
   - jupyterlab >=4.6,<5
-  - mambajs >=0.25.1,<0.26
   - nodejs >=22.18
   - pip
   - pytest
@@ -21,3 +20,5 @@ dependencies:
   - pip:
     - jupyterlite-core >=0.7.0,<0.10.0
     - empack >=5.1.1
+    # conda-forge does not have mambajs >=0.25 yet
+    - mambajs >=0.25.1,<0.26

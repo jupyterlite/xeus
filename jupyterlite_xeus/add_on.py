@@ -29,8 +29,9 @@ from .environment import (
     DEFAULT_PLATFORM,
     PLATFORMS,
     build_local_wheels,
-    install_lock,
-    install_wheel,
+    check_pure_python_wheel,
+    download_packages,
+    extract_build_assets,
     local_wheel_lock_entry,
     pack_mount,
     resolve_channels,
@@ -56,13 +57,18 @@ ENV_TYPE_MAMBAJS = "mambajs"
 ENV_TYPE_EMPACK = "empack"
 
 
-def get_kernel_binaries(path):
+def get_kernel_binaries(path, prefix):
     """Return paths to the kernel binaries (js, wasm, and optionally data) if they exist, else None."""
     json_file = path / "kernel.json"
     if json_file.exists():
         kernel_spec = json.loads(json_file.read_text(**UTF8))
         argv = kernel_spec.get("argv")
         kernel_binary = argv[0]
+
+        # The kernel binary path is absolute in a relocated prefix, but packages extracted
+        # without relocation contain a placeholder path: look for it in the prefix bin dir
+        if not Path(kernel_binary + ".js").exists():
+            kernel_binary = str(Path(prefix) / "bin" / Path(kernel_binary).name)
 
         kernel_binary_js = Path(kernel_binary + ".js")
         kernel_binary_wasm = Path(kernel_binary + ".wasm")
@@ -310,19 +316,17 @@ class XeusAddon(FederatedExtensionAddon):
             log=self.log,
         )
 
-        python_version, files = install_lock(
-            lock, env_prefix, cache_dir=self.cache_dir, log=self.log
-        )
+        files = download_packages(lock, cache_dir=self.cache_dir, log=self.log)
 
         local_wheels = build_local_wheels(
             local_pip_packages, root_prefix / "wheels" / env_name, log=self.log
         )
-        if local_wheels and python_version is None:
-            raise RuntimeError(
-                "Python needs to be installed for installing pip dependencies"
-            )
         for wheel in local_wheels:
-            install_wheel(wheel, env_prefix, python_version, allow_binary=False)
+            check_pure_python_wheel(wheel)
+
+        # Packages are installed in the browser, here we only extract the kernels and
+        # JupyterLab extensions
+        extract_build_assets([*files.values(), *local_wheels], env_prefix)
 
         self.mambajs_envs[env_name] = dict(
             lock=lock, files=files, local_wheels=local_wheels
@@ -342,7 +346,7 @@ class XeusAddon(FederatedExtensionAddon):
         all_kernels = []
         # find all folders in the kernelspec path
         for kernel_dir in kernel_spec_path.iterdir():
-            kernel_binaries = get_kernel_binaries(kernel_dir)
+            kernel_binaries = get_kernel_binaries(kernel_dir, prefix)
             if kernel_binaries:
                 kernel_js, kernel_wasm, kernel_data = kernel_binaries
                 env_type = (

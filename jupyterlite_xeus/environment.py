@@ -1,14 +1,13 @@
 """Solve and install emscripten environments.
 
 The solving is done by mambajs (``mambajs create-lock``), which produces a lock
-file. Packages from that lock are then downloaded (with a local cache) and
-installed in a local prefix, from which the kernels and JupyterLab extensions
-are taken. The packages themselves are served as they are, and installed in the
-browser by mambajs.
+file. Packages from that lock are installed in the browser by mambajs. At build
+time, they are downloaded (with a local cache) only to extract the few files that
+are needed: kernel specs and binaries, and JupyterLab extensions. Depending on
+the `package_download` option, they are then served as they are.
 """
 
-import base64
-import csv
+import bz2
 import hashlib
 import io
 import json
@@ -20,8 +19,9 @@ import sys
 import tarfile
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
-from tempfile import mkdtemp
 
 import requests
 import yaml
@@ -233,18 +233,50 @@ def _download(urls, dest, pkg, log=None):
     raise RuntimeError(f"Failed to download {dest.name}:\n" + "\n".join(errors))
 
 
-# ---------------------------------------------------------------------------
-# Conda packages
-# ---------------------------------------------------------------------------
+def download_packages(lock, cache_dir=None, log=None):
+    """Download all the packages (conda packages and wheels) of a mambajs lock.
+
+    Returns the downloaded files, as a dict {lock filename: local path}.
+    """
+    cache_dir = Path(cache_dir) if cache_dir is not None else default_cache_dir()
+    pkgs_dir = cache_dir / "pkgs"
+    wheels_dir = cache_dir / "wheels"
+
+    packages = lock.get("packages", {})
+    pip_packages = lock.get("pipPackages", {})
+
+    def fetch_conda(item):
+        filename, pkg = item
+        urls = package_urls(lock, filename, pkg)
+        return filename, _download(urls, pkgs_dir / filename, pkg, log)
+
+    def fetch_wheel(item):
+        filename, pkg = item
+        return filename, _download([pkg["url"]], wheels_dir / filename, pkg, log)
+
+    if log is not None:
+        log.info(
+            f"[xeus] Downloading {len(packages)} conda packages and {len(pip_packages)} pip packages"
+        )
+
+    with ThreadPoolExecutor(DOWNLOAD_WORKERS) as executor:
+        files = dict(executor.map(fetch_conda, packages.items()))
+        files.update(executor.map(fetch_wheel, pip_packages.items()))
+
+    return files
 
 
-def _safe_extractall(tar, dest):
-    # The "tar" filter keeps symlinks and permissions, but refuses members
-    # that would end-up outside of dest
-    if hasattr(tarfile, "tar_filter"):
-        tar.extractall(dest, filter="tar")
-    else:  # pragma: no cover
-        tar.extractall(dest)
+# ---------------------------------------------------------------------------
+# Build assets
+# ---------------------------------------------------------------------------
+# Packages are installed in the browser by mambajs. At build time, only a few of
+# their files are needed: the kernel specs, the kernel binaries and shared libraries
+# they reference, and the JupyterLab extensions.
+
+KERNELS_DIR = "share/jupyter/kernels/"
+LABEXTENSIONS_DIR = "share/jupyter/labextensions/"
+# Shared library loaded by all xeus kernels
+LIBXEUS = "lib/libxeus.so"
 
 
 def _zstd_decompress(data):
@@ -258,245 +290,133 @@ def _zstd_decompress(data):
         return zstandard.ZstdDecompressor().decompressobj().decompress(data)
 
 
-def extract_conda_package(archive, dest):
-    """Extract a .conda or .tar.bz2 package to dest."""
+def _read_tar_member(tar, member):
+    try:
+        # Follows symlinks and hardlinks to files of the archive
+        fobj = tar.extractfile(member)
+    except KeyError:
+        return None
+    return fobj.read() if fobj is not None else None
+
+
+@contextmanager
+def _package_files(archive):
+    """Files of a conda package or wheel, as a dict {path in the environment: read function}."""
     archive = Path(archive)
-    dest = Path(dest)
-    dest.mkdir(parents=True, exist_ok=True)
+
+    if archive.name.endswith(".whl"):
+        with zipfile.ZipFile(archive) as zf:
+            files = {}
+            for member in zf.namelist():
+                parts = member.split("/", 2)
+                # Only the "data" files of a wheel are installed outside of site-packages,
+                # relative to the environment root
+                if (
+                    len(parts) == 3
+                    and parts[0].endswith(".data")
+                    and parts[1] == "data"
+                    and not member.endswith("/")
+                ):
+                    files[parts[2]] = partial(zf.read, member)
+            yield files
+        return
 
     if archive.name.endswith(".tar.bz2"):
-        with tarfile.open(archive, "r:bz2") as tar:
-            _safe_extractall(tar, dest)
+        data = bz2.decompress(archive.read_bytes())
     elif archive.name.endswith(".conda"):
         with zipfile.ZipFile(archive) as zf:
-            for member in zf.namelist():
-                if member.endswith(".tar.zst"):
-                    data = _zstd_decompress(zf.read(member))
-                    with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:
-                        _safe_extractall(tar, dest)
+            members = [
+                m for m in zf.namelist() if m.startswith("pkg-") and m.endswith(".tar.zst")
+            ]
+            data = _zstd_decompress(zf.read(members[0])) if members else None
     else:
         raise RuntimeError(f"Unsupported package format: {archive.name}")
 
+    if data is None:
+        yield {}
+        return
 
-def _extracted_package(archive, cache_dir):
-    """Extract the package in the cache (if not done already), returns the extracted dir."""
-    stem = archive.name.removesuffix(".tar.bz2").removesuffix(".conda")
-    extracted = Path(cache_dir) / stem
-    if (extracted / "info" / "index.json").is_file():
-        return extracted
-
-    tmp = Path(mkdtemp(prefix=f".{stem}-", dir=cache_dir))
-    try:
-        extract_conda_package(archive, tmp)
-        shutil.rmtree(extracted, ignore_errors=True)
-        os.replace(tmp, extracted)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-    return extracted
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:
+        yield {
+            member.name: partial(_read_tar_member, tar, member)
+            for member in tar.getmembers()
+            if member.isfile() or member.issym() or member.islnk()
+        }
 
 
-def _replace_prefix(data, placeholder, new_prefix, file_mode):
-    placeholder = placeholder.encode("utf-8")
-    new_prefix = new_prefix.encode("utf-8")
-
-    if file_mode == "binary":
-        # Null-terminated strings, keep the same length by padding with null bytes
-        padding = len(placeholder) - len(new_prefix)
-        if padding < 0:
-            return data
-
-        def replace(match):
-            return new_prefix + match.group(1) + b"\0" * padding + b"\0"
-
-        return re.sub(re.escape(placeholder) + rb"([^\0]*?)\0", replace, data)
-
-    return data.replace(placeholder, new_prefix)
+def _write_file(dest_dir, path, data):
+    dest = (Path(dest_dir) / path).resolve()
+    if not dest.is_relative_to(Path(dest_dir).resolve()):
+        raise RuntimeError(f"Refusing to extract {path} outside of {dest_dir}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
 
 
-def _read_paths(extracted):
-    paths_json = extracted / "info" / "paths.json"
-    if paths_json.is_file():
-        return json.loads(paths_json.read_text(encoding="utf-8"))["paths"]
+def _extract_files(archive, dest_dir, wanted):
+    """Extract the files of a package for which wanted(path) is True.
 
-    files = extracted / "info" / "files"
-    if files.is_file():
-        return [
-            {"_path": line.strip()}
-            for line in files.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-
-    return []
+    Returns all the paths of the package.
+    """
+    with _package_files(archive) as files:
+        for path, read in files.items():
+            if wanted(path):
+                data = read()
+                if data is not None:
+                    _write_file(dest_dir, path, data)
+        return set(files)
 
 
-def _is_noarch_python(extracted, index):
-    noarch = index.get("noarch")
-    if noarch == "python":
-        return True
+def _kernel_files(dest_dir):
+    """Files referenced by the kernel specs extracted in dest_dir."""
+    needed = set()
+    for kernel_json in (Path(dest_dir) / KERNELS_DIR).glob("*/kernel.json"):
+        kernel_spec = json.loads(kernel_json.read_text(encoding="utf-8"))
+        argv = kernel_spec.get("argv") or []
+        if argv:
+            # The path is not relocated, only its name matters
+            binary = Path(argv[0]).name
+            needed.update(f"bin/{binary}{ext}" for ext in (".js", ".wasm", ".data"))
+        shared = (kernel_spec.get("metadata") or {}).get("shared") or {}
+        needed.update(shared.values())
+    return needed
 
-    link_json = extracted / "info" / "link.json"
-    if link_json.is_file():
-        link = json.loads(link_json.read_text(encoding="utf-8"))
-        return (link.get("noarch") or {}).get("type") == "python"
 
-    return False
+def extract_build_assets(archives, dest_dir):
+    """Extract the files needed at build time from packages (conda packages or wheels).
 
+    dest_dir is laid out like an environment prefix, but only contains the kernel
+    specs, the kernel binaries and shared libraries, and the JupyterLab extensions.
+    """
+    dest_dir = Path(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
 
-def link_conda_package(
-    extracted, prefix, filename, pkg, url, channel_url, python_version
-):
-    """Install an extracted conda package in the prefix, and write its conda-meta record."""
-    extracted = Path(extracted)
-    prefix = Path(prefix)
-
-    index = json.loads((extracted / "info" / "index.json").read_text(encoding="utf-8"))
-    noarch_python = _is_noarch_python(extracted, index)
-
-    if noarch_python and python_version is None:
-        raise RuntimeError(
-            f"Cannot install the noarch Python package {filename} without Python in the environment"
+    def first_pass(archive):
+        return archive, _extract_files(
+            archive,
+            dest_dir,
+            lambda path: path.startswith((KERNELS_DIR, LABEXTENSIONS_DIR))
+            or path == LIBXEUS,
         )
 
-    files = []
-    for entry in _read_paths(extracted):
-        path = entry["_path"]
-        if entry.get("path_type") == "directory":
-            continue
+    with ThreadPoolExecutor(DOWNLOAD_WORKERS) as executor:
+        contents = list(executor.map(first_pass, archives))
 
-        target = path
-        if noarch_python:
-            if path.startswith("site-packages/"):
-                target = f"lib/python{python_version}/{path}"
-            elif path.startswith("python-scripts/"):
-                target = f"bin/{path.removeprefix('python-scripts/')}"
-
-        src = extracted / path
-        dest = prefix / target
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.is_symlink() or dest.exists():
-            dest.unlink()
-
-        if src.is_symlink():
-            os.symlink(os.readlink(src), dest)
-        elif not src.exists():
-            continue
-        elif entry.get("prefix_placeholder"):
-            # Relocate to the actual prefix (like conda/micromamba): the kernel.json
-            # files point to the kernel binaries in the prefix
-            data = _replace_prefix(
-                src.read_bytes(),
-                entry["prefix_placeholder"],
-                str(prefix.resolve()),
-                entry.get("file_mode", "text"),
-            )
-            dest.write_bytes(data)
-            shutil.copymode(src, dest)
-        else:
-            shutil.copy2(src, dest)
-
-        files.append(target)
-
-    record = dict(index)
-    record.update(
-        fn=filename,
-        url=url,
-        channel=channel_url,
-        files=files,
-        subdir=pkg.get("subdir", index.get("subdir", "")),
-        md5=(pkg.get("hash") or {}).get("md5", ""),
-        sha256=(pkg.get("hash") or {}).get("sha256", ""),
-        size=pkg.get("size", 0),
-    )
-    record.setdefault("depends", [])
-
-    conda_meta = prefix / "conda-meta"
-    conda_meta.mkdir(parents=True, exist_ok=True)
-    meta_name = f"{index['name']}-{index['version']}-{index['build']}.json"
-    (conda_meta / meta_name).write_text(json.dumps(record, indent=2), encoding="utf-8")
+    # Now that we know the kernels, extract their binaries and shared libraries
+    needed = _kernel_files(dest_dir)
+    for archive, paths in contents:
+        if paths & needed:
+            _extract_files(archive, dest_dir, lambda path: path in needed)
 
 
-# ---------------------------------------------------------------------------
-# Wheels
-# ---------------------------------------------------------------------------
-
-
-def _record_hash(data):
-    digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=")
-    return f"sha256={digest.decode('ascii')}"
-
-
-def install_wheel(wheel, prefix, python_version, allow_binary=True):
-    """Install a wheel in the prefix.
-
-    The wheel is installed "manually" (rather than using pip) since pip refuses to
-    install wheels for another platform/Python than the host one.
-    """
-    prefix = Path(prefix)
-    site_packages = prefix / "lib" / f"python{python_version}" / "site-packages"
-
+def check_pure_python_wheel(wheel):
+    """Raise if a wheel contains compiled files."""
     with zipfile.ZipFile(wheel) as zf:
-        names = [name for name in zf.namelist() if not name.endswith("/")]
-        dist_infos = {
-            name.split("/", 1)[0]
-            for name in names
-            if name.split("/", 1)[0].endswith(".dist-info")
-        }
-        if len(dist_infos) != 1:
-            raise RuntimeError(f"Invalid wheel {Path(wheel).name}: cannot find its .dist-info")
-        dist_info = dist_infos.pop()
-        data_dir = dist_info.removesuffix(".dist-info") + ".data"
-        dist_name = dist_info.removesuffix(".dist-info").split("-")[0]
-
-        scheme_dirs = {
-            "purelib": site_packages,
-            "platlib": site_packages,
-            "scripts": prefix / "bin",
-            "data": prefix,
-            "headers": prefix / "include" / f"python{python_version}" / dist_name,
-        }
-
-        if not allow_binary:
-            for name in names:
-                if Path(name).suffix in BINARY_EXTENSIONS or ".so." in Path(name).name:
-                    raise RuntimeError(
-                        f"Cannot install binary PyPI package {Path(wheel).name} ({name}), "
-                        "only pure Python packages are supported"
-                    )
-
-        record = []
-        for name in names:
-            if name in (f"{dist_info}/RECORD", f"{dist_info}/INSTALLER"):
-                continue
-
-            if name.startswith(f"{data_dir}/"):
-                _, scheme, rest = name.split("/", 2)
-                if scheme not in scheme_dirs:
-                    raise RuntimeError(f"Unknown wheel data scheme '{scheme}' in {Path(wheel).name}")
-                dest = scheme_dirs[scheme] / rest
-            else:
-                dest = site_packages / name
-
-            data = zf.read(name)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(data)
-
-            record.append(
-                (
-                    Path(os.path.relpath(dest, site_packages)).as_posix(),
-                    _record_hash(data),
-                    str(len(data)),
+        for name in zf.namelist():
+            if Path(name).suffix in BINARY_EXTENSIONS or ".so." in Path(name).name:
+                raise RuntimeError(
+                    f"Cannot install binary PyPI package {Path(wheel).name} ({name}), "
+                    "only pure Python packages are supported"
                 )
-            )
-
-    # Mark the package as installed by pip (empack relies on it when packing a prefix)
-    installer = site_packages / dist_info / "INSTALLER"
-    installer.write_text("pip\n", encoding="utf-8")
-    record.append((f"{dist_info}/INSTALLER", "", ""))
-    record.append((f"{dist_info}/RECORD", "", ""))
-
-    with open(site_packages / dist_info / "RECORD", "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows(record)
 
 
 def build_local_wheels(paths, outdir, log=None):
@@ -529,75 +449,6 @@ def build_local_wheels(paths, outdir, log=None):
         check=True,
     )
     return sorted(set(outdir.glob("*.whl")) - before)
-
-
-# ---------------------------------------------------------------------------
-# Lock installation
-# ---------------------------------------------------------------------------
-
-
-def lock_python_version(lock):
-    for pkg in lock.get("packages", {}).values():
-        if pkg["name"] == "python":
-            major, minor = pkg["version"].split(".")[:2]
-            return f"{major}.{minor}"
-    return None
-
-
-def install_lock(lock, prefix, cache_dir=None, log=None):
-    """Download and install all the packages from a mambajs lock into prefix.
-
-    Returns the Python version of the environment (if any) and the downloaded
-    files, as a dict {lock filename: local path}.
-    """
-    prefix = Path(prefix)
-    prefix.mkdir(parents=True, exist_ok=True)
-
-    cache_dir = Path(cache_dir) if cache_dir is not None else default_cache_dir()
-    pkgs_dir = cache_dir / "pkgs"
-    wheels_dir = cache_dir / "wheels"
-    pkgs_dir.mkdir(parents=True, exist_ok=True)
-    wheels_dir.mkdir(parents=True, exist_ok=True)
-
-    python_version = lock_python_version(lock)
-    packages = lock.get("packages", {})
-    pip_packages = lock.get("pipPackages", {})
-
-    if pip_packages and python_version is None:
-        raise RuntimeError("Python needs to be installed for installing pip dependencies")
-
-    def fetch_conda(item):
-        filename, pkg = item
-        urls = package_urls(lock, filename, pkg)
-        archive = _download(urls, pkgs_dir / filename, pkg, log)
-        return filename, pkg, urls[0], _extracted_package(archive, pkgs_dir)
-
-    def fetch_wheel(item):
-        filename, pkg = item
-        return _download([pkg["url"]], wheels_dir / filename, pkg, log)
-
-    if log is not None:
-        log.info(
-            f"[xeus] Downloading {len(packages)} conda packages and {len(pip_packages)} pip packages"
-        )
-
-    with ThreadPoolExecutor(DOWNLOAD_WORKERS) as executor:
-        extracted = list(executor.map(fetch_conda, packages.items()))
-        wheels = list(executor.map(fetch_wheel, pip_packages.items()))
-
-    for filename, pkg, url, extracted_dir in extracted:
-        channel_url = channel_urls(lock, pkg["channel"])[0]
-        link_conda_package(
-            extracted_dir, prefix, filename, pkg, url, channel_url, python_version
-        )
-
-    for wheel in wheels:
-        install_wheel(wheel, prefix, python_version)
-
-    files = {filename: pkgs_dir / filename for filename in packages}
-    files.update({wheel.name: wheel for wheel in wheels})
-
-    return python_version, files
 
 
 def local_wheel_lock_entry(wheel):

@@ -30,7 +30,7 @@ jupyter lite build
 
 The environment is solved using [mambajs](https://github.com/emscripten-forge/mambajs), the same solver that is used for installing packages dynamically in the kernel. If the environment file does not specify any channel, `https://prefix.dev/emscripten-forge-4x` and `https://prefix.dev/conda-forge` are used, unless you provide other channels with the `--XeusAddon.default_channels` option.
 
-You can also pick another name for that environment file (_e.g._ `custom.yml`), by doing so, you will need to specify that name to xeus-python:
+You can also pick another name for that environment file (_e.g._ `custom.yml`), by doing so, you will need to specify that name to jupyterlite-xeus:
 
 ```
 jupyter lite build --XeusAddon.environment_file=custom.yml

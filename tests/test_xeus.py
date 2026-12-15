@@ -3,6 +3,8 @@
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import tarfile
 
 import pytest
@@ -36,19 +38,20 @@ def test_python_env_from_file_1():
     assert os.path.isfile(env_path / "bin/xlua.js")
     assert os.path.isfile(env_path / "bin/xlua.wasm")
 
-    # Checking pip packages
-    assert os.path.isdir(env_path / "lib/python3.13")
-    assert os.path.isdir(env_path / "lib/python3.13/site-packages")
-    assert os.path.isdir(env_path / "lib/python3.13/site-packages/ipywidgets")
-    assert os.path.isdir(env_path / "lib/python3.13/site-packages/ipycanvas")
-    assert os.path.isdir(env_path / "lib/python3.13/site-packages/py2vega")
+    # Only the files needed at build time are extracted, packages are installed by mambajs
+    assert not (env_path / "lib/python3.13").exists()
 
-    # Checking labextensions
+    # Checking pip packages, they are resolved by mambajs with their dependencies
+    lock = addon.mambajs_envs[env_name]["lock"]
+    assert {pkg["name"] for pkg in lock["pipPackages"].values()} == {"ipycanvas", "py2vega", "gast"}
+    assert any(pkg["name"] == "ipywidgets" for pkg in lock["packages"].values())
+
+    # Checking labextensions, from conda packages and from wheels
     assert os.path.isdir(
         env_path
         / "share/jupyter/labextensions/@jupyter-widgets/jupyterlab-manager"
     )
-    assert os.path.isdir(env_path / "share/jupyter/labextensions/ipycanvas")
+    assert os.path.isfile(env_path / "share/jupyter/labextensions/ipycanvas/package.json")
 
 
 def test_python_env_from_file_3():
@@ -68,12 +71,8 @@ def test_python_env_from_file_3():
     env_path = Path(addon.prefixes[env_name])
     assert env_path.is_dir()
 
-    assert os.path.isdir(
-        env_path / "lib/python3.13/site-packages/test_package"
-    )
-    assert os.path.isfile(
-        env_path / "lib/python3.13/site-packages/test_package/hey.py"
-    )
+    local_wheels = addon.mambajs_envs[env_name]["local_wheels"]
+    assert [wheel.name for wheel in local_wheels] == ["test_package-0.1.0-py3-none-any.whl"]
 
 
 def test_python_env_from_file_2():
@@ -273,9 +272,11 @@ def test_platform(platform):
     assert os.path.isfile(env_path / "bin/xlua.wasm")
 
     # Check the package was resolved for the requested platform
-    records = list((env_path / "conda-meta").glob("xeus-lua-*.json"))
-    assert len(records) == 1
-    assert json.loads(records[0].read_text())["subdir"] == expected_platform
+    lock = addon.mambajs_envs[env_name]["lock"]
+    assert lock["platform"] == expected_platform
+    xeus_lua = [pkg for pkg in lock["packages"].values() if pkg["name"] == "xeus-lua"]
+    assert len(xeus_lua) == 1
+    assert xeus_lua[0]["subdir"] == expected_platform
 
 
 def test_platform_invalid():
@@ -376,12 +377,6 @@ def test_runtime_package_download_local_package():
 
     env_name = "xeus-python-kernel-3"
 
-    # The local package is installed in the build prefix
-    env_path = Path(addon.prefixes[env_name])
-    assert os.path.isfile(
-        env_path / "lib/python3.13/site-packages/test_package/hey.py"
-    )
-
     # Only the local package and the mount are served
     copied = sorted(
         name.split(":")[-1]
@@ -438,26 +433,31 @@ dependencies:
             pass
 
 
-def test_prefix():
-    """Prefixes created beforehand (e.g. with micromamba) can still be used"""
+@pytest.mark.skipif(shutil.which("micromamba") is None, reason="micromamba is not installed")
+def test_prefix(tmp_path):
+    """Prefixes created beforehand with micromamba can still be used, they are packed with empack"""
+    prefix = tmp_path / "xeus-cpp-env"
+    subprocess.run(
+        [
+            "micromamba",
+            "create",
+            "--yes",
+            "--prefix",
+            str(prefix),
+            "--platform=emscripten-wasm32",
+            "-c",
+            "https://prefix.dev/emscripten-forge-4x",
+            "-c",
+            "https://prefix.dev/conda-forge",
+            "xeus-cpp",
+        ],
+        check=True,
+    )
+
     app = LiteStatusApp(log_level="DEBUG")
     app.initialize()
     manager = app.lite_manager
 
-    # Create a prefix
-    addon = XeusAddon(manager)
-    addon.environment_file = "environment-3.yml"
-    for step in addon.post_build(manager):
-        pass
-    prefix = Path(addon.prefixes["xeus-cpp-env"])
-    (prefix / "conda-meta" / "history").write_text(
-        "==> 2026-01-01 00:00:00 <==\n"
-        "# cmd: micromamba create -n xeus-cpp-env -c https://prefix.dev/emscripten-forge-4x -c conda-forge xeus-cpp\n"
-        "# update specs: ['xeus-cpp']\n"
-    )
-
-    # Keep a reference to the first addon, which owns the temporary directory of the prefix
-    prefix_addon = addon
     addon = XeusAddon(manager)
     addon.prefix = str(prefix)
 
@@ -467,11 +467,16 @@ def test_prefix():
 
     env_name = prefix.name
     assert addon.specs[env_name] == ["xeus-cpp"]
-    assert addon.channels[env_name] == ["https://prefix.dev/emscripten-forge-4x", "conda-forge"]
+    assert addon.channels[env_name] == [
+        "https://prefix.dev/emscripten-forge-4x",
+        "https://prefix.dev/conda-forge",
+    ]
     assert f"copy:{env_name}:xcpp20:binaries" in steps
-    assert any(name.startswith(f"xeus:{env_name}:copy:xeus-cpp-") for name in steps)
+    assert any(
+        name.startswith(f"xeus:{env_name}:copy:xeus-cpp-") and name.endswith(".tar.gz")
+        for name in steps
+    )
     assert f"xeus:{env_name}:update_env_file:empack_env_meta.json" in steps
     kernels_step = steps[f"copy:{Path(addon.cwd_name) / 'kernels.json'}"]
     kernels = json.loads(kernels_step["actions"][0][1][0].read_text())
     assert {k["env_type"] for k in kernels} == {"empack"}
-    assert prefix_addon.prefixes["xeus-cpp-env"] == prefix
