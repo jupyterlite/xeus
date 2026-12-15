@@ -202,6 +202,9 @@ class XeusAddon(FederatedExtensionAddon):
         self.channels = {}
         # Environments created from environment files with mambajs, by env name
         self.mambajs_envs = {}
+        # Names of the JupyterLab extensions already copied, several environments
+        # can ship the same extension
+        self.copied_extensions = set()
         if not self.prefix:
             for environment_file in self.environment_file:
                 env_name, prefix = self.create_prefix(Path(self.manager.lite_dir) / environment_file)
@@ -720,6 +723,10 @@ class XeusAddon(FederatedExtensionAddon):
         """
         pkg_path = pkg_json.parent
         stem = json.loads(pkg_json.read_text(**UTF8))["name"]
+        if stem in self.copied_extensions:
+            self.log.info(f"[xeus] {stem} is in more than one environment, copying it once")
+            return
+        self.copied_extensions.add(stem)
         dest = self.output_extensions / stem
         file_dep = [
             p

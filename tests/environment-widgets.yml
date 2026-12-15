@@ -1,0 +1,4 @@
+name: xeus-lua-widgets
+dependencies:
+  - xeus-lua
+  - ipywidgets

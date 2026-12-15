@@ -245,6 +245,22 @@ def test_multiple_envs():
         assert action[1] == target_path / env_name_cpp / "kernel_packages" / filename
 
 
+def test_multiple_envs_with_same_extension():
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    # Both environments ship @jupyter-widgets/jupyterlab-manager
+    addon.environment_file = ["environment-1.yml", "environment-widgets.yml"]
+
+    names = [step["name"] for step in addon.post_build(manager)]
+
+    # doit refuses tasks with the same name
+    assert len(names) == len(set(names))
+    assert "xeus:copy:ext:@jupyter-widgets/jupyterlab-manager" in names
+
+
 @pytest.mark.parametrize(
     "platform", [None, "emscripten-wasm32", "emscripten-wasm64"]
 )
