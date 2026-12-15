@@ -27,6 +27,11 @@ import { IEmpackEnvMetaFile } from './tokens';
 interface IKernelListItem {
   env_name: string;
   kernel: string;
+  /**
+   * How the environment was built: 'mambajs' (environment file) or 'empack'
+   * (local prefix). Defaults to 'empack' for older builds.
+   */
+  env_type?: 'mambajs' | 'empack';
 }
 
 /**
@@ -144,10 +149,11 @@ const kernelPlugin: JupyterFrontEndPlugin<void> = {
       );
 
       for (const { item, spec: kernelspec } of kernels) {
-        const { env_name, kernel } = item;
+        const { env_name, kernel, env_type } = item;
         kernelspec.name = kernel;
         kernelspec.dir = kernel;
         kernelspec.envName = env_name;
+        kernelspec.envType = env_type ?? 'empack';
 
         if (duplicateNames.includes(kernel)) {
           // Ensure kernelspec.name and display_name are unique.

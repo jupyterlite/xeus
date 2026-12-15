@@ -2,7 +2,9 @@
 
 The solving is done by mambajs (``mambajs create-lock``), which produces a lock
 file. Packages from that lock are then downloaded (with a local cache) and
-installed in a prefix, which can then be packed by empack.
+installed in a local prefix, from which the kernels and JupyterLab extensions
+are taken. The packages themselves are served as they are, and installed in the
+browser by mambajs.
 """
 
 import base64
@@ -487,7 +489,7 @@ def install_wheel(wheel, prefix, python_version, allow_binary=True):
                 )
             )
 
-    # empack only packs the pip packages whose INSTALLER is "pip"
+    # Mark the package as installed by pip (empack relies on it when packing a prefix)
     installer = site_packages / dist_info / "INSTALLER"
     installer.write_text("pip\n", encoding="utf-8")
     record.append((f"{dist_info}/INSTALLER", "", ""))
@@ -543,7 +545,11 @@ def lock_python_version(lock):
 
 
 def install_lock(lock, prefix, cache_dir=None, log=None):
-    """Download and install all the packages from a mambajs lock into prefix."""
+    """Download and install all the packages from a mambajs lock into prefix.
+
+    Returns the Python version of the environment (if any) and the downloaded
+    files, as a dict {lock filename: local path}.
+    """
     prefix = Path(prefix)
     prefix.mkdir(parents=True, exist_ok=True)
 
@@ -588,7 +594,47 @@ def install_lock(lock, prefix, cache_dir=None, log=None):
     for wheel in wheels:
         install_wheel(wheel, prefix, python_version)
 
-    return python_version
+    files = {filename: pkgs_dir / filename for filename in packages}
+    files.update({wheel.name: wheel for wheel in wheels})
+
+    return python_version, files
+
+
+def local_wheel_lock_entry(wheel):
+    """mambajs lock entry for a locally built wheel, its URL is the wheel filename
+    (relative to the directory where it is served)."""
+    wheel = Path(wheel)
+    name, version = wheel.name.split("-")[:2]
+    data = wheel.read_bytes()
+    return {
+        "name": name,
+        "version": version,
+        "url": wheel.name,
+        "size": len(data),
+        "registry": "PyPi",
+        "hash": {
+            "md5": hashlib.md5(data).hexdigest(),
+            "sha256": hashlib.sha256(data).hexdigest(),
+        },
+    }
+
+
+def pack_mount(host_path, mount_path, output):
+    """Pack a file or a directory in a tar.gz archive, to be extracted under mount_path."""
+    host_path = Path(host_path)
+    # Paths in the archive are relative to the root of the emscripten file system
+    mount_dir = Path(mount_path).as_posix().lstrip("/")
+
+    with tarfile.open(output, "w:gz") as tar:
+        if host_path.is_file():
+            tar.add(host_path, arcname=f"{mount_dir}/{host_path.name}".lstrip("/"))
+            return
+
+        for root, _dirs, files in os.walk(host_path):
+            for file in sorted(files):
+                path = Path(root) / file
+                rel_path = path.relative_to(host_path).as_posix()
+                tar.add(path, arcname=f"{mount_dir}/{rel_path}".lstrip("/"))
 
 
 def resolve_channels(env_file_content, default_channels):

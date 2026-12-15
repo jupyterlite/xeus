@@ -76,7 +76,9 @@ This allows e.g. to make multiple xeus-python kernels available, with a differen
 
 ### Downloading packages at build time or at runtime
 
-By default, packages are downloaded at build time (they are cached locally, in the user cache directory or in the directory given by `--XeusAddon.cache_dir` or the `JUPYTERLITE_XEUS_CACHE_DIR` environment variable). Their files are filtered (see the `empack_config` option) and packed with empack, and the resulting packages are served by your static server alongside JupyterLite. This makes your deployment self-contained.
+The environment is described by a mambajs lock, shipped with your deployment (`xeus/<env name>/xeus_env.json`), from which the kernel installs the packages when it starts.
+
+By default, packages are downloaded at build time (they are cached locally, in the user cache directory or in the directory given by `--XeusAddon.cache_dir` or the `JUPYTERLITE_XEUS_CACHE_DIR` environment variable), and served as they are by your static server alongside JupyterLite. This makes your deployment self-contained.
 
 Alternatively, you can make the kernel download the packages in the browser, directly from their conda channels and from PyPI:
 
@@ -84,9 +86,9 @@ Alternatively, you can make the kernel download the packages in the browser, dir
 jupyter lite build --XeusAddon.package_download=runtime
 ```
 
-In that case, only the environment lock is shipped with your deployment, which makes it much lighter. The kernel binaries and the JupyterLab extensions of the environment are still installed at build time. Local pip packages and mount points (see below) are still packed and served by your static server, since they are not available from any channel. Note that the `empack_config` filtering does not apply to packages downloaded at runtime.
+In that case, your deployment is much lighter. The kernel binaries and the JupyterLab extensions of the environment are still installed at build time. Local pip packages and mount points (see below) are still served by your static server, since they are not available from any channel.
 
-This option only applies to environments created from environment files, not to the `prefix` option.
+This option only applies to environments created from environment files. Environments given with the `prefix` option (see {ref}`advanced`) are always packed with empack and served by your static server.
 
 ### pip packages
 

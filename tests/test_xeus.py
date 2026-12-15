@@ -125,7 +125,7 @@ def test_mount_point():
     env_name = "xeus-python-kernel-1"
     assert env_name in addon.prefixes
 
-    outpath = Path(addon.cwd_name) / "packed_env" / env_name
+    outpath = Path(addon.cwd_name) / "mambajs_env" / env_name
 
     with tarfile.open(outpath / "mount_0.tar.gz", "r") as fobj:
         names = fobj.getnames()
@@ -207,15 +207,20 @@ def test_multiple_envs():
     assert action[1] == target_path / env_name_cpp / "bin" / "xcpp.data"
 
     for env_name_tmp in [env_name_py_lua, env_name_cpp]:
-        update_cp_env_steps = steps.get(f"xeus:{env_name_tmp}:update_env_file:empack_env_meta.json")
-        assert update_cp_env_steps is not None
+        env_meta_step = steps.get(f"xeus:{env_name_tmp}:copy:xeus_env.json")
+        assert env_meta_step is not None
 
-        update_action_args = update_cp_env_steps["actions"][0][1]
-        expected_tmp_path = update_action_args[0]
-        assert expected_tmp_path.name == "empack_env_meta.json"
+        copy_action_args = env_meta_step["actions"][0][1]
+        assert copy_action_args[0].name == "xeus_env.json"
+        assert copy_action_args[1] == target_path / env_name_tmp / "xeus_env.json"
 
-        copy_action_args = update_cp_env_steps["actions"][1][1]
-        assert copy_action_args[1] == target_path / env_name_tmp / "empack_env_meta.json"
+        # No empack involved for environment files
+        assert f"xeus:{env_name_tmp}:update_env_file:empack_env_meta.json" not in steps
+
+    # The kernels know how their environment was built
+    kernels_step = steps[f"copy:{Path(addon.cwd_name) / 'kernels.json'}"]
+    kernels = json.loads(kernels_step["actions"][0][1][0].read_text())
+    assert {k["env_type"] for k in kernels} == {"mambajs"}
 
     # kernel_packages (one directory per env)
     ## packages that are in py_lua env but not cpp env
@@ -284,9 +289,41 @@ def test_platform_invalid():
         addon.platform = "linux-64"
 
 
-def _run_action(step, index):
-    func, args = step["actions"][index]
-    func(*args)
+def _env_meta(steps, env_name):
+    step = steps[f"xeus:{env_name}:copy:xeus_env.json"]
+    return json.loads(step["actions"][0][1][0].read_text())
+
+
+def test_build_package_download():
+    app = LiteStatusApp(log_level="DEBUG")
+    app.initialize()
+    manager = app.lite_manager
+
+    addon = XeusAddon(manager)
+    addon.environment_file = "environment-3.yml"
+
+    steps = {}
+    for step in addon.post_build(manager):
+        steps[step["name"]] = step
+
+    env_name = "xeus-cpp-env"
+    meta = _env_meta(steps, env_name)
+    assert meta["package_download"] == "build"
+    assert meta["mounts"] == []
+
+    # All the packages of the lock are served as they are
+    lock = meta["lock"]
+    assert lock["specs"] == ["xeus-cpp"]
+    copied = {
+        name.split(":")[-1]
+        for name in steps
+        if name.startswith(f"xeus:{env_name}:copy:") and not name.endswith("xeus_env.json")
+    }
+    assert copied == set(lock["packages"])
+    for filename in copied:
+        src, dest = steps[f"xeus:{env_name}:copy:{filename}"]["actions"][0][1]
+        assert src.is_file()
+        assert dest.parent.name == "kernel_packages"
 
 
 def test_runtime_package_download():
@@ -310,21 +347,17 @@ def test_runtime_package_download():
     assert os.path.isfile(env_path / "bin/xcpp.js")
     assert f"copy:{env_name}:xcpp20:binaries" in steps
 
-    # But conda packages are not served
-    assert not any(name.startswith(f"xeus:{env_name}:copy:") for name in steps)
+    # But packages are not served, only the env metadata
+    copied = [name for name in steps if name.startswith(f"xeus:{env_name}:copy:")]
+    assert copied == [f"xeus:{env_name}:copy:xeus_env.json"]
 
-    # The lock is shipped in empack_env_meta.json
-    meta_step = steps[f"xeus:{env_name}:update_env_file:empack_env_meta.json"]
-    _run_action(meta_step, 0)
-    meta_path = meta_step["actions"][0][1][0]
-    meta = json.loads(meta_path.read_text())
-    assert meta["packages"] == []
-    assert meta["specs"] == ["xeus-cpp"]
-    lock = meta["lock"]
-    assert lock["platform"] == "emscripten-wasm32"
-    assert any(pkg["name"] == "xeus-cpp" for pkg in lock["packages"].values())
+    meta_step = steps[f"xeus:{env_name}:copy:xeus_env.json"]
+    assert meta_step["actions"][0][1][1] == target_path / env_name / "xeus_env.json"
 
-    assert meta_step["actions"][1][1][1] == target_path / env_name / "empack_env_meta.json"
+    meta = _env_meta(steps, env_name)
+    assert meta["package_download"] == "runtime"
+    assert meta["lock"]["platform"] == "emscripten-wasm32"
+    assert any(pkg["name"] == "xeus-cpp" for pkg in meta["lock"]["packages"].values())
 
 
 def test_runtime_package_download_local_package():
@@ -335,6 +368,7 @@ def test_runtime_package_download_local_package():
     addon = XeusAddon(manager)
     addon.environment_file = "test_package/environment-3.yml"
     addon.package_download = "runtime"
+    addon.mounts = [f"{(Path(__file__).parent / 'environment-1.yml').resolve()}:/share"]
 
     steps = {}
     for step in addon.post_build(manager):
@@ -348,21 +382,21 @@ def test_runtime_package_download_local_package():
         env_path / "lib/python3.13/site-packages/test_package/hey.py"
     )
 
-    # Only the local package is packed and served
-    copied = [
+    # Only the local package and the mount are served
+    copied = sorted(
         name.split(":")[-1]
         for name in steps
         if name.startswith(f"xeus:{env_name}:copy:")
-    ]
-    assert len(copied) == 1
-    assert copied[0].startswith("test_package-")
+    )
+    assert copied == ["mount_0.tar.gz", "test_package-0.1.0-py3-none-any.whl", "xeus_env.json"]
 
-    meta_step = steps[f"xeus:{env_name}:update_env_file:empack_env_meta.json"]
-    _run_action(meta_step, 0)
-    meta = json.loads(meta_step["actions"][0][1][0].read_text())
-    # (empack may list pip packages twice, they are deduplicated by filename in the frontend)
-    assert {pkg["filename"] for pkg in meta["packages"]} == {"test_package-0.1.0-pip.tar.gz"}
-    assert meta["packages"][0]["channel"] == "PyPi"
+    meta = _env_meta(steps, env_name)
+    assert meta["mounts"] == [{"name": "mount_0.tar.gz", "filename": "mount_0.tar.gz"}]
+    local = meta["lock"]["pipPackages"]["test_package-0.1.0-py3-none-any.whl"]
+    assert local["name"] == "test_package"
+    assert local["version"] == "0.1.0"
+    # Relative to the served packages directory
+    assert local["url"] == "test_package-0.1.0-py3-none-any.whl"
     assert any(pkg["name"] == "numpy" for pkg in meta["lock"]["packages"].values())
 
 
@@ -436,4 +470,8 @@ def test_prefix():
     assert addon.channels[env_name] == ["https://prefix.dev/emscripten-forge-4x", "conda-forge"]
     assert f"copy:{env_name}:xcpp20:binaries" in steps
     assert any(name.startswith(f"xeus:{env_name}:copy:xeus-cpp-") for name in steps)
+    assert f"xeus:{env_name}:update_env_file:empack_env_meta.json" in steps
+    kernels_step = steps[f"copy:{Path(addon.cwd_name) / 'kernels.json'}"]
+    kernels = json.loads(kernels_step["actions"][0][1][0].read_text())
+    assert {k["env_type"] for k in kernels} == {"empack"}
     assert prefix_addon.prefixes["xeus-cpp-env"] == prefix
