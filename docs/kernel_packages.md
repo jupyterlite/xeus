@@ -21,23 +21,7 @@ They only contain the kernel. To add other packages (NumPy, ggplot2...), use an 
 
 The environment of a kernel package is solved and its packages are downloaded when the package is released: `jupyter lite build` does not solve or download anything, and the packages are served by your static server alongside JupyterLite. Mount points (see {ref}`files`) apply to kernel packages too.
 
-## Choosing kernel packages
-
-By default, all the installed kernel packages are included, together with the environments from your environment files. Use the `prebuilt_environments` option to only include some of them:
-
-```bash
-jupyter lite build --XeusAddon.prebuilt_environments=jupyterlite-python-kernel
-```
-
-or to include none of them, in `jupyter_lite_config.json`:
-
-```json
-{
-  "XeusAddon": {
-    "prebuilt_environments": []
-  }
-}
-```
+All the installed kernel packages are included, together with the environments from your environment files.
 
 ## Generating a kernel package
 

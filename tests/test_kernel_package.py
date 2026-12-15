@@ -127,24 +127,6 @@ def test_serve_kernel_package(installed):
     assert env_meta["package_download"] == "build"
 
 
-def test_kernel_package_disabled(installed):
-    addon = make_addon()
-    addon.prebuilt_environments = []
-
-    with pytest.raises(ValueError, match="kernel package"):
-        for step in addon.post_build(addon.manager):
-            pass
-
-
-def test_kernel_package_not_installed(installed):
-    addon = make_addon()
-    addon.prebuilt_environments = ["jupyterlite-unknown-kernel"]
-
-    with pytest.raises(ValueError, match="not found"):
-        for step in addon.post_build(addon.manager):
-            pass
-
-
 def test_kernel_package_name_collision(installed, tmp_path):
     env_file = tmp_path / "environment.yml"
     env_file.write_text(ENV_FILE)

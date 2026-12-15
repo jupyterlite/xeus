@@ -23,7 +23,7 @@ from jupyterlite_core.constants import (
     SHARE_LABEXTENSIONS,
     UTF8,
 )
-from traitlets import Bool, Callable, Enum, List, Unicode, default
+from traitlets import Bool, Callable, Enum, List, Unicode
 
 from .environment import (
     DEFAULT_PLATFORM,
@@ -157,17 +157,6 @@ class XeusAddon(FederatedExtensionAddon):
         ),
     )
 
-    prebuilt_environments = ListLike(
-        Unicode(),
-        allow_none=True,
-        config=True,
-        description=(
-            "Names of the prebuilt environments to include, shipped by installed kernel "
-            "packages (e.g. jupyterlite-python-kernel). Defaults to all the installed ones, "
-            "an empty list disables them."
-        ),
-    )
-
     mount_jupyterlite_content = Bool(
         None,
         allow_none=True,
@@ -277,39 +266,18 @@ class XeusAddon(FederatedExtensionAddon):
             ],
         )
 
-    @default("prebuilt_environments")
-    def _default_prebuilt_environments(self):
-        # None (all the installed ones), which is different from an empty list (none)
-        return None
-
     def get_prebuilt_environments(self):
-        """The installed prebuilt environments to include, as a dict {env name: path}."""
-        if self.prebuilt_environments is not None and not self.prebuilt_environments:
-            return {}
-
-        installed = find_prebuilt_environments(log=self.log)
+        """The installed prebuilt environments, as a dict {env name: path}."""
         environments = {}
-        for env_name, path in installed.items():
-            if self.prebuilt_environments is not None and env_name not in self.prebuilt_environments:
-                continue
+        for env_name, path in find_prebuilt_environments(log=self.log).items():
             platform = load_manifest(path)["platform"]
             if platform != self.platform:
-                message = (
-                    f"The prebuilt environment '{env_name}' is built for {platform}, "
-                    f"not for {self.platform}"
+                self.log.warning(
+                    f"[xeus] Ignoring the prebuilt environment '{env_name}': it is built for "
+                    f"{platform}, not for {self.platform}"
                 )
-                if self.prebuilt_environments is not None:
-                    raise ValueError(message)
-                self.log.warning(f"[xeus] {message}, ignoring it")
                 continue
             environments[env_name] = path
-
-        missing = set(self.prebuilt_environments or []) - set(installed)
-        if missing:
-            raise ValueError(
-                f"Prebuilt environments not found: {sorted(missing)}. Installed ones: "
-                f"{sorted(installed)}"
-            )
         return environments
 
     def get_environment_specs(self, prefix):
