@@ -118,7 +118,7 @@ jobs:
         run: pip install jupyterlite_xeus*.whl
 
       - name: Run tests
-        run: pytest -rP test_xeus.py
+        run: pytest -rP test_xeus.py test_kernel_package.py
         working-directory: tests
 
   integration-tests:
