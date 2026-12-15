@@ -30,18 +30,40 @@ interface IKernelListItem {
 }
 
 /**
- * Fetches JSON data from the specified URL asynchronously.
+ * Fetches JSON data synchronously using a blocking XMLHttpRequest.
  *
- * This function constructs the full URL using the base URL from the PageConfig and
- * the provided relative URL. It then performs a GET request using the Fetch API
- * and returns the parsed JSON data.
+ * @param {string} url - The relative URL to fetch the JSON data from.
+ * @returns {any} - The parsed JSON data, or undefined if the browser does not
+ * support (or refuses) blocking requests.
+ * @throws {Error} - Throws an error if the HTTP request fails.
+ */
+function getJsonSync(url: string): any {
+  const jsonUrl = URLExt.join(PageConfig.getBaseUrl(), url);
+  const xhr = new XMLHttpRequest();
+  try {
+    xhr.open('GET', jsonUrl, false);
+    xhr.send(null);
+  } catch (err) {
+    console.warn(
+      `Blocking request for ${jsonUrl} failed, falling back to fetch: ${err}`
+    );
+    return undefined;
+  }
+
+  if (xhr.status < 200 || xhr.status >= 300) {
+    throw new Error(`HTTP error! status: ${xhr.status}`);
+  }
+  return JSON.parse(xhr.responseText);
+}
+
+/**
+ * Fetches JSON data from the specified URL asynchronously using the Fetch API.
  *
  * @param {string} url - The relative URL to fetch the JSON data from.
  * @returns {Promise<any>} - A promise that resolves to the parsed JSON data.
  * @throws {Error} - Throws an error if the HTTP request fails.
- *
  */
-async function getJson(url: string) {
+async function getJsonAsync(url: string): Promise<any> {
   const jsonUrl = URLExt.join(PageConfig.getBaseUrl(), url);
   const response = await fetch(jsonUrl, { method: 'GET' });
 
@@ -49,8 +71,54 @@ async function getJson(url: string) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
 
-  const data = await response.json();
-  return data;
+  return await response.json();
+}
+
+const KERNEL_LIST_URL = 'xeus/kernels.json';
+
+function kernelSpecUrl(item: IKernelListItem): string {
+  return `xeus/${item.env_name}/${item.kernel}/kernel.json`;
+}
+
+/**
+ * Loads the kernel list and all kernel specs using blocking requests.
+ *
+ * @returns The kernel list items and their specs, or undefined if blocking
+ * requests are not supported by the browser.
+ */
+function loadKernelSpecsSync():
+  | { item: IKernelListItem; spec: any }[]
+  | undefined {
+  const kernelList: IKernelListItem[] | undefined =
+    getJsonSync(KERNEL_LIST_URL);
+  if (kernelList === undefined) {
+    return undefined;
+  }
+
+  const result: { item: IKernelListItem; spec: any }[] = [];
+  for (const item of kernelList) {
+    const spec = getJsonSync(kernelSpecUrl(item));
+    if (spec === undefined) {
+      return undefined;
+    }
+    result.push({ item, spec });
+  }
+  return result;
+}
+
+/**
+ * Loads the kernel list and all kernel specs using the Fetch API.
+ */
+async function loadKernelSpecsAsync(): Promise<
+  { item: IKernelListItem; spec: any }[]
+> {
+  const kernelList: IKernelListItem[] = await getJsonAsync(KERNEL_LIST_URL);
+  return Promise.all(
+    kernelList.map(async item => ({
+      item,
+      spec: await getJsonAsync(kernelSpecUrl(item))
+    }))
+  );
 }
 
 const kernelPlugin: JupyterFrontEndPlugin<void> = {
@@ -58,104 +126,114 @@ const kernelPlugin: JupyterFrontEndPlugin<void> = {
   autoStart: true,
   requires: [IKernelSpecs],
   optional: [IServiceWorkerManager, IEmpackEnvMetaFile, ILoggerRegistry],
-  activate: async (
+  activate: (
     app: JupyterFrontEnd,
     kernelspecs: IKernelSpecs,
     serviceWorker?: IServiceWorkerManager,
     empackEnvMetaFile?: IEmpackEnvMetaFile,
     loggerRegistry?: ILoggerRegistry
-  ) => {
-    // Fetch kernel list
-    let kernelList: IKernelListItem[] = [];
-    try {
-      kernelList = await getJson('xeus/kernels.json');
-    } catch (err) {
-      console.log(`Could not fetch xeus/kernels.json: ${err}`);
-      throw err;
-    }
+  ): void => {
     const contentsManager = app.serviceManager.contents;
 
-    // Wait for the service worker here, before any kernel can be requested, rather
-    // than when one is created: a kernel whose creation blocks for more than about
-    // a second loses its session, and the cells of its notebook then never run.
-    if (!crossOriginIsolated) {
-      await waitForServiceWorkerControl(serviceWorker);
-    }
-
-    const kernelNames = kernelList.map(item => item.kernel);
-    const duplicateNames = kernelNames.filter(
-      (item, index) => kernelNames.indexOf(item) !== index
-    );
-
-    for (const kernelItem of kernelList) {
-      const { env_name, kernel } = kernelItem;
-      // Fetch kernel spec
-      const kernelspec = await getJson(
-        `xeus/${env_name}/${kernel}/kernel.json`
+    const registerKernelSpecs = (
+      kernels: { item: IKernelListItem; spec: any }[]
+    ): void => {
+      const kernelNames = kernels.map(({ item }) => item.kernel);
+      const duplicateNames = kernelNames.filter(
+        (item, index) => kernelNames.indexOf(item) !== index
       );
-      kernelspec.name = kernel;
-      kernelspec.dir = kernel;
-      kernelspec.envName = env_name;
 
-      if (duplicateNames.includes(kernel)) {
-        // Ensure kernelspec.name and display_name are unique.
-        kernelspec.name = `${kernel} (${env_name})`;
-        kernelspec.display_name = `${kernelspec.display_name} [${env_name}]`;
-      }
+      for (const { item, spec: kernelspec } of kernels) {
+        const { env_name, kernel } = item;
+        kernelspec.name = kernel;
+        kernelspec.dir = kernel;
+        kernelspec.envName = env_name;
 
-      for (const [key, value] of Object.entries(kernelspec.resources)) {
-        kernelspec.resources[key] = URLExt.join(
-          PageConfig.getBaseUrl(),
-          value as string
-        );
-      }
-      kernelspecs.register({
-        spec: kernelspec,
-        create: async (options: IKernel.IOptions): Promise<IKernel> => {
-          // If kernelspec.name contains a space then the actual name of the executable
-          // is only the part before the space.
-          // Use a copy so that the registered kernelspec keeps its unique name,
-          // otherwise the kernel cannot be found by name once it has been started.
-          const spec = { ...kernelspec, name: kernelspec.name.split(' ')[0] };
-
-          // The drive is reached through SharedArrayBuffer when the page is
-          // cross-origin isolated, and through the service worker otherwise. Mount
-          // it only if one of the two is actually available right now: mounting it
-          // on a page the service worker does not control leaves every filesystem
-          // call of this kernel unanswered. This must not block, see above.
-          const mountDrive =
-            crossOriginIsolated ||
-            !!(serviceWorker?.enabled && navigator.serviceWorker?.controller);
-
-          if (mountDrive) {
-            console.info(
-              `${spec.name} contents will be synced with Jupyter Contents`
-            );
-          } else {
-            console.warn(
-              `${spec.name} contents will NOT be synced with Jupyter Contents`
-            );
-          }
-          const link = empackEnvMetaFile
-            ? await empackEnvMetaFile.getLink(spec)
-            : '';
-
-          return new WebWorkerKernel({
-            ...options,
-            contentsManager,
-            mountDrive,
-            kernelSpec: spec,
-            empackEnvMetaLink: link,
-            browsingContextId: serviceWorker?.browsingContextId || ''
-          });
+        if (duplicateNames.includes(kernel)) {
+          // Ensure kernelspec.name and display_name are unique.
+          kernelspec.name = `${kernel} (${env_name})`;
+          kernelspec.display_name = `${kernelspec.display_name} [${env_name}]`;
         }
-      });
+
+        for (const [key, value] of Object.entries(kernelspec.resources)) {
+          kernelspec.resources[key] = URLExt.join(
+            PageConfig.getBaseUrl(),
+            value as string
+          );
+        }
+        kernelspecs.register({
+          spec: kernelspec,
+          create: async (options: IKernel.IOptions): Promise<IKernel> => {
+            // If kernelspec.name contains a space then the actual name of the executable
+            // is only the part before the space.
+            // Use a copy so that the registered kernelspec keeps its unique name,
+            // otherwise the kernel cannot be found by name once it has been started.
+            const spec = { ...kernelspec, name: kernelspec.name.split(' ')[0] };
+
+            // Wait for the service worker to control the page, so that the drive
+            // can be reached through it.
+            if (!crossOriginIsolated) {
+              await waitForServiceWorkerControl(serviceWorker);
+            }
+
+            // The drive is reached through SharedArrayBuffer when the page is
+            // cross-origin isolated, and through the service worker otherwise. Mount
+            // it only if one of the two is actually available right now: mounting it
+            // on a page the service worker does not control leaves every filesystem
+            // call of this kernel unanswered.
+            const mountDrive =
+              crossOriginIsolated ||
+              !!(serviceWorker?.enabled && navigator.serviceWorker?.controller);
+
+            if (mountDrive) {
+              console.info(
+                `${spec.name} contents will be synced with Jupyter Contents`
+              );
+            } else {
+              console.warn(
+                `${spec.name} contents will NOT be synced with Jupyter Contents`
+              );
+            }
+            const link = empackEnvMetaFile
+              ? await empackEnvMetaFile.getLink(spec)
+              : '';
+
+            return new WebWorkerKernel({
+              ...options,
+              contentsManager,
+              mountDrive,
+              kernelSpec: spec,
+              empackEnvMetaLink: link,
+              browsingContextId: serviceWorker?.browsingContextId || ''
+            });
+          }
+        });
+      }
+
+      // @ts-expect-error: refreshSpecs() is not doing what it says it does, so we don't use it
+      app.serviceManager.kernelspecs._specsChanged.emit(
+        app.serviceManager.kernelspecs.specs
+      );
+    };
+
+    // Fetch kernel specs, using blocking requests if the browser supports them
+    let kernels: { item: IKernelListItem; spec: any }[] | undefined;
+    try {
+      kernels = loadKernelSpecsSync();
+    } catch (err) {
+      console.log(`Could not fetch xeus kernel specs: ${err}`);
+      throw err;
     }
 
-    // @ts-expect-error: refreshSpecs() is not doing what it says it does, so we don't use it
-    await app.serviceManager.kernelspecs._specsChanged.emit(
-      app.serviceManager.kernelspecs.specs
-    );
+    if (kernels !== undefined) {
+      registerKernelSpecs(kernels);
+    } else {
+      loadKernelSpecsAsync()
+        .then(registerKernelSpecs)
+        .catch(err => {
+          console.error(`Could not fetch xeus kernel specs: ${err}`);
+        });
+    }
 
     // Kernel logs
     if (loggerRegistry) {

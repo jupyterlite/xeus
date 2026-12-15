@@ -1,6 +1,6 @@
 {
     "name": "@jupyterlite/xeus",
-    "version": "7.0.0",
+    "version": "7.1.2",
     "description": "JupyterLite Xeus kernels",
     "keywords": [
         "jupyter",
@@ -36,11 +36,11 @@
         "watch:src": "tsc -w --sourceMap"
     },
     "dependencies": {
-        "@emscripten-forge/mambajs": "^0.24.0",
+        "@emscripten-forge/mambajs": "^0.25.0",
         "@jupyterlab/coreutils": "^6.5.0",
         "@jupyterlab/services": "^7.5.0",
-        "@jupyterlite/services": "^0.7 || ^0.8",
-        "@jupyterlite/xeus-core": "^7.0.0",
+        "@jupyterlite/services": "^0.7 || ^0.8 || ^0.9",
+        "@jupyterlite/xeus-core": "^7.1.2",
         "@lumino/coreutils": "^2",
         "@lumino/signaling": "^2",
         "coincident": "^1.2.3",

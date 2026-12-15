@@ -36,6 +36,9 @@ jobs:
         jlpm
         jlpm run lint:check
 
+    - name: Run JS unit tests
+      run: jlpm run test
+
     - name: Lint Python
       run: ruff check --output-format=github jupyterlite_xeus
 

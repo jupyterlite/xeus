@@ -12,9 +12,11 @@
  * renamed in place, so wrapping `FS.rename` is enough, without scanning the FS). On
  * `save`, only these new pycs are read, turned into "unchecked hash-based" pycs
  * (PEP 552) and handed to an `IPycCacheStorage`. Unchecked pycs are used without
- * comparing them to the source mtime, which is needed because the unpacked sources get
- * a fresh mtime in every worker. `PycCache.restore` writes them back into the FS of a
- * new worker before Python starts.
+ * comparing them to their source: Python does not stat the sources, and the pycs stay
+ * valid even if the sources don't keep the same mtime in every worker (mambajs >= 0.25
+ * unpacks them with the mtime of the package archive, older versions with the current
+ * time). `PycCache.restore` writes them back into the FS of a new worker before Python
+ * starts.
  *
  * Kernels opt in by overriding `XeusRemoteKernelBase.createPycCache`. The storage is
  * pluggable (`IPycCacheStorage`, IndexedDB by default), and `PycCache` can be subclassed

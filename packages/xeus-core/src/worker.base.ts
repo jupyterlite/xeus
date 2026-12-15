@@ -4,6 +4,7 @@
 
 import type { IXeusWorkerKernel } from './interfaces';
 import type { PycCache } from './pyc-cache';
+import { getErrorMessage } from './errors';
 import type {
   ILogger,
   IInstallationCommandOptions,
@@ -12,24 +13,6 @@ import type {
   IListCommandOptions
 } from '@emscripten-forge/mambajs-core';
 import { waitRunDependencies, parse } from '@emscripten-forge/mambajs-core';
-
-declare namespace WebAssembly {
-  type ValueType = 'i32' | 'i64' | 'f32' | 'f64' | 'externref' | 'funcref';
-
-  interface ITagDescriptor {
-    parameters?: ValueType[];
-  }
-
-  class Tag {
-    constructor(descriptor: ITagDescriptor);
-  }
-
-  class Exception {
-    readonly tag: Tag;
-    getArg(tag: Tag, arg: number): any;
-    is(tag: Tag): boolean;
-  }
-}
 
 declare function createXeusModule(options: any): any;
 
@@ -92,16 +75,6 @@ export class XeusWorkerLoggerBase implements IXeusWorkerLogger {
   private _id: string;
   private _channel: BroadcastChannel;
   executionCount: number = 0;
-}
-
-function getErrorMessage(e: any, Module: any) {
-  if (typeof e === 'number') {
-    return Module.get_exception_message(e);
-  } else if (e instanceof WebAssembly.Exception) {
-    return Module.getExceptionMessage(e);
-  } else {
-    return e;
-  }
 }
 
 /**
