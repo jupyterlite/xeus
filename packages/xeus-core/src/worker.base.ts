@@ -139,6 +139,8 @@ export abstract class XeusRemoteKernelBase {
     }
   }
 
+  abstract get emscriptenMajorVersion(): number;
+
   /**
    * The compiled kernel wasm module (WebAssembly.Module), if the worker compiled it.
    */
@@ -193,7 +195,19 @@ export abstract class XeusRemoteKernelBase {
       await this.initializeInterpreter(options);
       this.initializeStdin(baseUrl, browsingContextId);
 
-      this.xkernel = new this.Module.xkernel(kernelSpec.argv);
+      // If Emscripten 4.x +, we cannot fallback to instanciate the Module a second time
+      // So from that version all kernels must take argv
+      if (this.emscriptenMajorVersion < 4) {
+        try {
+          this.xkernel = new this.Module.xkernel(kernelSpec.argv);
+        } catch (e) {
+          const msg = getErrorMessage(e, this.Module);
+          this.logger.warn(msg);
+          this.xkernel = new this.Module.xkernel();
+        }
+      } else {
+        this.xkernel = new this.Module.xkernel(kernelSpec.argv);
+      }
 
       this.xserver = this.xkernel.get_server();
       if (!this.xserver) {

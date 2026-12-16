@@ -3,7 +3,7 @@
 
 import { URLExt } from '@jupyterlab/coreutils';
 
-import type { IEmpackEnvMeta } from '@emscripten-forge/mambajs';
+import type { IEmpackEnvMeta, TSharedLibsMap } from '@emscripten-forge/mambajs';
 import type * as Mambajs from '@emscripten-forge/mambajs';
 import type {
   ILock,
@@ -14,6 +14,8 @@ import type {
 import {
   empackLockToMambajsLock,
   bootstrapEmpackPackedEnvironment,
+  bootstrapPython,
+  loadSharedLibs,
   showPackagesList,
   showPipPackagesList,
   updatePackagesInEmscriptenFS
@@ -69,6 +71,10 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
       kernelSpec.metadata && kernelSpec.metadata.shared
         ? kernelSpec.metadata.shared
         : {};
+
+    // Save .so files the kernel links against
+    Object.values(sharedLibs).forEach(lib => this._kernelSharedLibs.add(lib));
+    this._kernelSharedLibs.add('lib/libxeus.so');
 
     importScripts(binaryJS);
     return {
@@ -185,6 +191,7 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
 
     this._paths = bootstrapped.paths;
     this._pythonVersion = bootstrapped.pythonVersion;
+    this._sharedLibs = bootstrapped.sharedLibs;
 
     this._envKey = envFingerprint(kernelSpec.envName, empackEnvMeta);
   }
@@ -205,15 +212,68 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
   }
 
   /**
-   * Initialize the interpreter if needed. Nothing to do here: kernels start
-   * their interpreter themselves when they are created (xeus-python starts
-   * Python then), the file system is filled at this point.
+   * Initialize the interpreter if needed
    * @param options
    */
   protected async initializeInterpreter(
     options: IEmpackXeusWorkerKernel.IOptions
   ) {
-    // no kernel specific step
+    if (this.Module.FS === undefined) {
+      // Return early, we've already warned earlier
+      return;
+    }
+
+    // Legacy: xeus-python built against pyjs < 5 needs the loader to start
+    // Python (the two init phases of pyjs). Newer xeus-python (pyjs >= 6,
+    // `Module.startPython` exists) starts Python itself when the kernel is
+    // created: no kernel specific step for it, as for any other kernel.
+    const legacyPyjs =
+      typeof this.Module.init_phase_1 === 'function' &&
+      typeof this.Module.startPython !== 'function';
+    if (options.kernelSpec.name === 'xpython' && legacyPyjs) {
+      if (!this._pythonVersion) {
+        throw new Error('Python is not installed, cannot start Python!');
+      }
+
+      this.logger.log('Starting Python');
+
+      await bootstrapPython({
+        prefix: this._prefix,
+        pythonVersion: this._pythonVersion,
+        Module: this.Module
+      });
+    }
+
+    // Load shared libs only for old emscripten versions
+    if (this.emscriptenMajorVersion < 4) {
+      await loadSharedLibs({
+        sharedLibs: this._sharedLibs,
+        prefix: '/',
+        Module: this.Module,
+        logger: this.logger
+      });
+    }
+  }
+
+  get emscriptenMajorVersion(): number {
+    if (this._emscriptenVersion) {
+      return this._emscriptenVersion;
+    }
+
+    for (const pkg of Object.values(this._lock.packages)) {
+      if (pkg.name === 'emscripten-abi') {
+        this._emscriptenVersion = Number.parseInt(pkg.version.split('.')[0]);
+      }
+    }
+
+    if (!this._emscriptenVersion) {
+      console.warn('Failed to detect emscripten version');
+
+      // We fallback to loading all shared libs
+      this._emscriptenVersion = 0;
+    }
+
+    return this._emscriptenVersion;
   }
 
   /**
@@ -301,7 +361,7 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
     this.Module.FS.chdir('/');
 
     try {
-      const { paths } = await updatePackagesInEmscriptenFS({
+      const { sharedLibs, paths } = await updatePackagesInEmscriptenFS({
         newLock,
         oldLock: this._lock,
         pythonVersion: this._pythonVersion,
@@ -311,6 +371,25 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
       });
 
       this._paths = paths;
+
+      // Remove dynamic libs we already linked against, so we don't load them again
+      this._sharedLibs = {};
+      for (const pkg of Object.keys(sharedLibs)) {
+        this._sharedLibs[pkg] = sharedLibs[pkg].filter(
+          lib => !this._kernelSharedLibs.has(lib)
+        );
+      }
+
+      // Load shared libs only for old emscripten versions
+      if (this.emscriptenMajorVersion < 4) {
+        await loadSharedLibs({
+          sharedLibs: this._sharedLibs,
+          prefix: '/',
+          Module: this.Module,
+          logger: this.logger
+        });
+      }
+
       this._lock = newLock;
     } finally {
       this.Module.FS.chdir(pwd);
@@ -318,11 +397,14 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
   }
 
   private _envKey = '';
+  private _emscriptenVersion: number | undefined = undefined;
   private _pythonVersion: number[] | undefined;
   private _prefix = '';
 
   private _pkgRootUrl = '';
 
+  private _sharedLibs: TSharedLibsMap;
+  private _kernelSharedLibs = new Set<string>();
   private _lock: ILock;
   private _paths = {};
 }
