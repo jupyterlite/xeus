@@ -342,8 +342,14 @@ export abstract class EmpackedXeusRemoteKernel extends XeusRemoteKernelBase {
       return;
     }
 
-    // Bootstrap Python, if it's xeus-python
-    if (options.kernelSpec.name === 'xpython') {
+    // Legacy: xeus-python built against pyjs < 5 needs the loader to start
+    // Python (the two init phases of pyjs). Newer xeus-python (pyjs >= 6,
+    // `Module.startPython` exists) starts Python itself when the kernel is
+    // created: no kernel specific step for it, as for any other kernel.
+    const legacyPyjs =
+      typeof this.Module.init_phase_1 === 'function' &&
+      typeof this.Module.startPython !== 'function';
+    if (options.kernelSpec.name === 'xpython' && legacyPyjs) {
       if (!this._pythonVersion) {
         throw new Error('Python is not installed, cannot start Python!');
       }
