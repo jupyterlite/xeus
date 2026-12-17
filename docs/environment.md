@@ -13,7 +13,7 @@ Say you want to install `NumPy`, `Matplotlib` and `ipycanvas`, it can be done by
 ```yaml
 name: xeus-python-kernel
 channels:
-  - https://prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/emscripten-forge/6x
   - https://prefix.dev/conda-forge
 dependencies:
   - xeus-python
@@ -107,7 +107,7 @@ For example, you can install `ipycanvas` from PyPI, its dependencies that are al
 ```yaml
 name: xeus-python-kernel
 channels:
-  - https://prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/emscripten-forge/6x
   - https://prefix.dev/conda-forge
 dependencies:
   - xeus-python
@@ -124,7 +124,7 @@ a jupyterlite deployment in your Package documentation, allowing to test the ver
 ```yaml
 name: xeus-python-kernel
 channels:
-  - https://prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/emscripten-forge/6x
   - https://prefix.dev/conda-forge
 dependencies:
   - xeus-python
