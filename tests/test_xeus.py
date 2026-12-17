@@ -462,7 +462,7 @@ def test_prefix(tmp_path):
             str(prefix),
             "--platform=emscripten-wasm32",
             "-c",
-            "https://prefix.dev/emscripten-forge-4x",
+            "https://prefix.dev/emscripten-forge/6x",
             "-c",
             "https://prefix.dev/conda-forge",
             "xeus-cpp",
@@ -484,7 +484,7 @@ def test_prefix(tmp_path):
     env_name = prefix.name
     assert addon.specs[env_name] == ["xeus-cpp"]
     assert addon.channels[env_name] == [
-        "https://prefix.dev/emscripten-forge-4x",
+        "https://prefix.dev/emscripten-forge/6x",
         "https://prefix.dev/conda-forge",
     ]
     assert f"copy:{env_name}:xcpp20:binaries" in steps
