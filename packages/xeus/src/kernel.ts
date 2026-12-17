@@ -86,6 +86,14 @@ export class WebWorkerKernel extends WebWorkerKernelBase {
         return await this.inputDelegate.promise;
       };
 
+      // Same for control messages, needed while the kernel is busy (e.g. a
+      // debugger stopped at a breakpoint).
+      (remote.processControlRequest as any) =
+        async (): Promise<KernelMessage.IMessage> => {
+          return await this.processControlRequest();
+        };
+      this.canReceiveControlWhileBusy = true;
+
       // make a global function to store objects in the global scope
       // of the worker. This is useful to move/transfer objects
       // like OffscreenCanvas from the main thread to the worker.
@@ -99,6 +107,10 @@ export class WebWorkerKernel extends WebWorkerKernelBase {
       };
     } else {
       remote = wrap(this.worker) as Remote<IEmpackXeusWorkerKernel>;
+
+      // The worker gets control messages while it is busy through the service
+      // worker, which calls processControlRequest (see the xeus-extension).
+      this.canReceiveControlWhileBusy = !!options.controlViaServiceWorker;
 
       // make a global function to store objects in the global scope
       // for instance, to store an OffscreenCanvas
@@ -143,5 +155,11 @@ export namespace WebWorkerKernel {
    */
   export interface IOptions extends WebWorkerKernelBase.IOptions {
     empackEnvMetaLink?: string | undefined;
+
+    /**
+     * Whether processControlRequest is called on behalf of the worker through the
+     * service worker, when the page is not cross-origin isolated.
+     */
+    controlViaServiceWorker?: boolean;
   }
 }

@@ -74,6 +74,22 @@ export class XeusCoincidentKernel extends EmpackedXeusRemoteKernel {
       workerAPI.processStdinRequest(inputRequest);
   }
 
+  protected initializeControl(
+    baseUrl: string,
+    browsingContextId: string,
+    kernelId: string
+  ): void {
+    globalThis.get_control_message = ():
+      | KernelMessage.IMessage
+      | { error: string } => {
+      try {
+        return workerAPI.processControlRequest();
+      } catch (err) {
+        return { error: `Failed to get the next control message: ${err}` };
+      }
+    };
+  }
+
   async storeAsGlobal(object: any, name: string): Promise<void> {
     globalThis[name] = object;
   }

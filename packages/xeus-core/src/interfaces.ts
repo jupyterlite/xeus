@@ -53,6 +53,16 @@ export interface IXeusWorkerKernel extends IWorkerKernel {
   ): KernelMessage.IInputReplyMsg;
 
   /**
+   * Get the next control message, blocking until it is received.
+   * This is sync for the web worker, async for the UI thread.
+   *
+   * Called by the kernel when it needs control messages while it is busy,
+   * e.g. a debugger stopped at a breakpoint (xeus-lite's
+   * xdebugger_emscripten::process_control_message).
+   */
+  processControlRequest(): KernelMessage.IMessage | { error: string };
+
+  /**
    * Process worker message
    * @param msg
    */
