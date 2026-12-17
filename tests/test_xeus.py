@@ -39,7 +39,7 @@ def test_python_env_from_file_1():
     assert os.path.isfile(env_path / "bin/xlua.wasm")
 
     # Only the files needed at build time are extracted, packages are installed by mambajs
-    assert not (env_path / "lib/python3.13").exists()
+    assert not (env_path / "lib/python3.14").exists()
 
     # Checking pip packages, they are resolved by mambajs with their dependencies
     lock = addon.mambajs_envs[env_name]["lock"]
