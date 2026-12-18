@@ -27,7 +27,7 @@ dependencies = [
     "mambajs>=0.25.1,<0.26",
     "platformdirs",
     "traitlets",
-    "jupyterlite-core>=0.7.0,<0.10.0",
+    "jupyterlite-core>=0.7.0,<0.11.0",
     "pyyaml",
     "requests",
     "zstandard; python_version < '3.14'",
