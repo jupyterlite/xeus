@@ -81,7 +81,7 @@ test.describe('General Tests', () => {
     await page.goto('lab/index.html');
 
     const xpython = page
-      .locator('[title="Python 3.13 (XPython) [env-default]"]')
+      .locator('[title="Python 3.14 (XPython) [env-default]"]')
       .first();
     await xpython.click();
 
@@ -107,7 +107,7 @@ test.describe('General Tests', () => {
     await page.goto('lab/index.html');
 
     const xpython = page
-      .locator('[title="Python 3.13 (XPython) [env-python]"]')
+      .locator('[title="Python 3.14 (XPython) [env-python]"]')
       .first();
     await xpython.click();
 
@@ -162,7 +162,7 @@ test.describe('General Tests', () => {
     };
 
     const xpython = page
-      .locator('[title="Python 3.13 (XPython) [env-default]"]')
+      .locator('[title="Python 3.14 (XPython) [env-default]"]')
       .first();
     await xpython.click();
 
@@ -173,13 +173,13 @@ test.describe('General Tests', () => {
     // Kernel from env-default does not have bqplot installed.
     expect(await importBqplot(0)).toContain('ModuleNotFoundError');
 
-    await switchKernel('Python 3.13 (XPython) [env-python]');
+    await switchKernel('Python 3.14 (XPython) [env-python]');
     const output = await importBqplot(1);
     expect(output).not.toContain('ModuleNotFoundError');
     expect(output).toContain('ok');
 
     // Switching back used to fail once both kernels had been started.
-    await switchKernel('Python 3.13 (XPython) [env-default]');
+    await switchKernel('Python 3.14 (XPython) [env-default]');
     expect(await importBqplot(2)).toContain('ModuleNotFoundError');
   });
 
@@ -207,7 +207,7 @@ test.describe('General Tests', () => {
     await page.goto('lab/index.html');
 
     const xpython = page
-      .locator('[title="Python 3.13 (XPython) [env-default]"]')
+      .locator('[title="Python 3.14 (XPython) [env-default]"]')
       .first();
     await xpython.click();
     await page.locator('#jp-main-statusbar').getByText('Idle').waitFor();
@@ -255,7 +255,7 @@ test.describe('General Tests', () => {
 
     // Create a Python notebook
     const xpython = page
-      .locator('[title="Python 3.13 (XPython) [env-default]"]')
+      .locator('[title="Python 3.14 (XPython) [env-default]"]')
       .first();
     await xpython.click();
 
@@ -277,7 +277,7 @@ test.describe('General Tests', () => {
 
   //   // Create a Python notebook
   //   const xpython = page
-  //     .locator('[title="Python 3.13 (XPython) [env-default]"]')
+  //     .locator('[title="Python 3.14 (XPython) [env-default]"]')
   //     .first();
   //   await xpython.click();
 
@@ -322,7 +322,7 @@ test.describe('General Tests', () => {
 
     // Create a Python notebook
     const xpython = page
-      .locator('[title="Python 3.13 (XPython) [env-default]"]')
+      .locator('[title="Python 3.14 (XPython) [env-default]"]')
       .first();
     await xpython.click();
 
@@ -356,7 +356,7 @@ test.describe('General Tests', () => {
 
     // Create a Python notebook
     const xpython = page
-      .locator('[title="Python 3.13 (XPython) [env-default]"]')
+      .locator('[title="Python 3.14 (XPython) [env-default]"]')
       .first();
     await xpython.click();
 

@@ -39,7 +39,7 @@ def test_python_env_from_file_1():
     assert os.path.isfile(env_path / "bin/xlua.wasm")
 
     # Only the files needed at build time are extracted, packages are installed by mambajs
-    assert not (env_path / "lib/python3.13").exists()
+    assert not (env_path / "lib/python3.14").exists()
 
     # Checking pip packages, they are resolved by mambajs with their dependencies
     lock = addon.mambajs_envs[env_name]["lock"]
@@ -462,7 +462,7 @@ def test_prefix(tmp_path):
             str(prefix),
             "--platform=emscripten-wasm32",
             "-c",
-            "https://prefix.dev/emscripten-forge-4x",
+            "https://prefix.dev/emscripten-forge/6x",
             "-c",
             "https://prefix.dev/conda-forge",
             "xeus-cpp",
@@ -484,7 +484,7 @@ def test_prefix(tmp_path):
     env_name = prefix.name
     assert addon.specs[env_name] == ["xeus-cpp"]
     assert addon.channels[env_name] == [
-        "https://prefix.dev/emscripten-forge-4x",
+        "https://prefix.dev/emscripten-forge/6x",
         "https://prefix.dev/conda-forge",
     ]
     assert f"copy:{env_name}:xcpp20:binaries" in steps

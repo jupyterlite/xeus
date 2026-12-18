@@ -13,7 +13,7 @@ Say you want to install `NumPy`, `Matplotlib` and `ipycanvas`, it can be done by
 ```yaml
 name: xeus-python-kernel
 channels:
-  - https://prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/emscripten-forge/6x
   - https://prefix.dev/conda-forge
 dependencies:
   - xeus-python
@@ -28,7 +28,7 @@ Then you only need to build JupyterLite:
 jupyter lite build
 ```
 
-The environment is solved using [mambajs](https://github.com/emscripten-forge/mambajs), the same solver that is used for installing packages dynamically in the kernel. If the environment file does not specify any channel, `https://prefix.dev/emscripten-forge-4x` and `https://prefix.dev/conda-forge` are used, unless you provide other channels with the `--XeusAddon.default_channels` option.
+The environment is solved using [mambajs](https://github.com/emscripten-forge/mambajs), the same solver that is used for installing packages dynamically in the kernel. If the environment file does not specify any channel, `https://prefix.dev/emscripten-forge/6x` and `https://prefix.dev/conda-forge` are used, unless you provide other channels with the `--XeusAddon.default_channels` option.
 
 You can also pick another name for that environment file (_e.g._ `custom.yml`), by doing so, you will need to specify that name to jupyterlite-xeus:
 
@@ -107,7 +107,7 @@ For example, you can install `ipycanvas` from PyPI, its dependencies that are al
 ```yaml
 name: xeus-python-kernel
 channels:
-  - https://prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/emscripten-forge/6x
   - https://prefix.dev/conda-forge
 dependencies:
   - xeus-python
@@ -124,7 +124,7 @@ a jupyterlite deployment in your Package documentation, allowing to test the ver
 ```yaml
 name: xeus-python-kernel
 channels:
-  - https://prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/emscripten-forge/6x
   - https://prefix.dev/conda-forge
 dependencies:
   - xeus-python
