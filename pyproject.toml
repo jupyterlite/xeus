@@ -24,6 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "empack>=5.1.1,<7",
+    "jupyter_core",
     "mambajs>=0.25.1,<0.26",
     "platformdirs",
     "traitlets",
@@ -84,6 +85,12 @@ before-build-npm = [
     "jlpm build:prod"
 ]
 before-build-python = ["jlpm clean:all"]
+# Generate the kernel packages (jupyterlite-python-kernel...) from kernels/*/environment.yml,
+# with the jupyterlite-xeus version that was just built
+after-build-python = [
+    "python -m pip install dist/jupyterlite_xeus-*.whl",
+    "python -m jupyterlite_xeus.kernel_package kernels --out-dir dist",
+]
 
 [tool.check-wheel-contents]
 ignore = ["W002"]

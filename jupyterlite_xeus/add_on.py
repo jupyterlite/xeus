@@ -38,6 +38,7 @@ from .environment import (
     solve_environment,
     split_dependencies,
 )
+from .prebuilt import find_prebuilt_environments, load_manifest, load_prebuilt_environment
 
 from empack.pack import (
     DEFAULT_CONFIG_PATH,
@@ -192,9 +193,14 @@ class XeusAddon(FederatedExtensionAddon):
             if (Path(self.manager.lite_dir) / "environment.yaml").exists():
                 self.environment_file = ["environment.yaml"]
 
-        # check that either prefix or environment_file is set
-        if not self.prefix and not self.environment_file:
-            raise ValueError("Either prefix or environment_file must be set")
+        prebuilt_environments = self.get_prebuilt_environments()
+
+        # check that there is at least one environment
+        if not self.prefix and not self.environment_file and not prebuilt_environments:
+            raise ValueError(
+                "Either prefix or environment_file must be set, or a kernel package "
+                "(e.g. jupyterlite-python-kernel) must be installed"
+            )
 
         # create the prefixes if it does not exist
         self.prefixes = {}
@@ -223,6 +229,23 @@ class XeusAddon(FederatedExtensionAddon):
                 self.specs[env_name] = self.get_environment_specs(prefix)
                 self.channels[env_name] = self.get_environment_channels(prefix)
 
+        # Environments shipped by kernel packages, served like environments created from
+        # an environment file
+        for env_name, path in prebuilt_environments.items():
+            if env_name in self.prefixes:
+                raise ValueError(
+                    f"Environment name '{env_name}' used more than once: it is also the "
+                    "name of an installed kernel package"
+                )
+            env = load_prebuilt_environment(path)
+            self.log.info(f"[xeus] Using the prebuilt environment '{env_name}' from {path}")
+            self.prefixes[env_name] = env["prefix"]
+            self.specs[env_name] = env["lock"].get("specs", [])
+            self.channels[env_name] = env["lock"].get("channels", [])
+            self.mambajs_envs[env_name] = dict(
+                lock=env["lock"], files=env["files"], local_wheels=[]
+            )
+
         all_kernels = []
         for env_name, prefix in self.prefixes.items():
             # copy the kernels from the prefix
@@ -242,6 +265,20 @@ class XeusAddon(FederatedExtensionAddon):
                 (self.copy_one, [kernel_file, self.xeus_output_dir / "kernels.json"])
             ],
         )
+
+    def get_prebuilt_environments(self):
+        """The installed prebuilt environments, as a dict {env name: path}."""
+        environments = {}
+        for env_name, path in find_prebuilt_environments(log=self.log).items():
+            platform = load_manifest(path)["platform"]
+            if platform != self.platform:
+                self.log.warning(
+                    f"[xeus] Ignoring the prebuilt environment '{env_name}': it is built for "
+                    f"{platform}, not for {self.platform}"
+                )
+                continue
+            environments[env_name] = path
+        return environments
 
     def get_environment_specs(self, prefix):
         if isinstance(prefix, str):
