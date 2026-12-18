@@ -2,6 +2,29 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 8.0.0
+
+([Full Changelog](https://github.com/jupyterlite/xeus/compare/@jupyterlite/xeus-core@7.1.2...57f32b26daa3d160952afcba0855a3dbef26e939))
+
+### Enhancements made
+
+- Allow jupyterlite 0.10.0 [#394](https://github.com/jupyterlite/xeus/pull/394) ([@martinRenou](https://github.com/martinRenou))
+- Switch to emscripten-forge 6x by default: Python 3.14 [#393](https://github.com/jupyterlite/xeus/pull/393) ([@martinRenou](https://github.com/martinRenou))
+- Pyjs 6: do not start python manually anymore, the xeus-python kernel handles it [#391](https://github.com/jupyterlite/xeus/pull/391) ([@DerThorsten](https://github.com/DerThorsten), [@claude](https://github.com/claude), [@martinRenou](https://github.com/martinRenou))
+- Switch env build dependency from micromamba to mambajs [#390](https://github.com/jupyterlite/xeus/pull/390) ([@martinRenou](https://github.com/martinRenou))
+- Add support for control messages while the kernel is busy, so the deb… [#389](https://github.com/jupyterlite/xeus/pull/389) ([@JohanMabille](https://github.com/JohanMabille), [@martinRenou](https://github.com/martinRenou))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/jupyterlite/xeus/graphs/contributors?from=2026-12-10&to=2026-12-18&type=c))
+
+@claude ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3Aclaude+updated%3A2026-12-10..2026-12-18&type=Issues)) | @DerThorsten ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3ADerThorsten+updated%3A2026-12-10..2026-12-18&type=Issues)) | @JohanMabille ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AJohanMabille+updated%3A2026-12-10..2026-12-18&type=Issues)) | @martinRenou ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AmartinRenou+updated%3A2026-12-10..2026-12-18&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
 ## 7.1.2
 
 ([Full Changelog](https://github.com/jupyterlite/xeus/compare/@jupyterlite/xeus-core@7.1.1...55c9a8898477a7e9e9d5878cd3e074664b68b47e))
@@ -18,8 +41,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/jupyterlite/xeus/graphs/contributors?from=2026-12-08&to=2026-12-10&type=c))
 
 @martinRenou ([activity](https://github.com/search?q=repo%3Ajupyterlite%2Fxeus+involves%3AmartinRenou+updated%3A2026-12-08..2026-12-10&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 7.1.1
 
