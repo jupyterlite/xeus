@@ -1,0 +1,369 @@
+{
+  "lockVersion": "1.0.4",
+  "platform": "emscripten-wasm32",
+  "specs": [
+    "xeus-python"
+  ],
+  "channels": [
+    "https://prefix.dev/emscripten-forge-4x",
+    "conda-forge"
+  ],
+  "channelInfo": {
+    "https://prefix.dev/emscripten-forge-4x": [
+      {
+        "url": "https://prefix.dev/emscripten-forge-4x",
+        "protocol": "https"
+      }
+    ],
+    "conda-forge": [
+      {
+        "url": "https://prefix.dev/conda-forge",
+        "protocol": "https"
+      },
+      {
+        "url": "https://repo.prefix.dev/conda-forge",
+        "protocol": "https"
+      }
+    ]
+  },
+  "packages": {
+    "xeus-python-0.19.0-py313he5686da_4.tar.bz2": {
+      "name": "xeus-python",
+      "build": "py313he5686da_4",
+      "version": "0.19.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "b2ec636cfb369be5c0fa6c310eb9b61b",
+        "sha256": "1e286b80d6acf87e011546ebbb33f1d9431f2fb1c007a69f8fa788f3133ca723"
+      },
+      "size": 5122231
+    },
+    "xeus-6.0.6-hc780342_0.tar.bz2": {
+      "name": "xeus",
+      "build": "hc780342_0",
+      "version": "6.0.6",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "02920c9fadcc096f6654223f19e3f3d0",
+        "sha256": "d4813a4a74563da5a6823d0768c21ce3cf4cd5cf773878b8221cb992e72224de"
+      },
+      "size": 309988
+    },
+    "python-3.13.1-h_2efca29_11_cp313.tar.bz2": {
+      "name": "python",
+      "build": "h_2efca29_11_cp313",
+      "version": "3.13.1",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "6541a249de9b863533e745bdeeb6d346",
+        "sha256": "87a2f18dd094535772fba34526a2398902e0e9e385435f135932a9e563f96acb"
+      },
+      "size": 5731072
+    },
+    "xeus-python-shell-lite-0.8.1-pyhd8ed1ab_0.conda": {
+      "name": "xeus-python-shell-lite",
+      "build": "pyhd8ed1ab_0",
+      "version": "0.8.1",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "d11ac9468777f1eae68c5691e9243ca9",
+        "sha256": "475bfff4bddbaf29232cb16afb6411f26590778fa472276f3294397160aaf159"
+      },
+      "size": 7039
+    },
+    "xeus-python-shell-0.8.1-pyh332efcf_0.conda": {
+      "name": "xeus-python-shell",
+      "build": "pyh332efcf_0",
+      "version": "0.8.1",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "c4dcff3269740c7cdafccb57d4577def",
+        "sha256": "1809aa9ddeeb2fac6a4f60fe677ef915ff9cfb50206bf06aa0ae6245a09f47a2"
+      },
+      "size": 7125
+    },
+    "pyodide-http-0.2.2-pyhcf101f3_0.conda": {
+      "name": "pyodide-http",
+      "build": "pyhcf101f3_0",
+      "version": "0.2.2",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "fa9bbfc44b2482fb55bbb9e106958b71",
+        "sha256": "7e2a6f50f86910c22ab7883aa358fe1f5b4d2e2278b8f158d421c85d27057542"
+      },
+      "size": 16750
+    },
+    "xeus-python-shell-raw-0.8.1-pyhd8ed1ab_0.conda": {
+      "name": "xeus-python-shell-raw",
+      "build": "pyhd8ed1ab_0",
+      "version": "0.8.1",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "8aecd7f14fad7255328749ac88e5fe5f",
+        "sha256": "665c74fe93951fea177668ec9f2dd2c4256f68512216a647de6e994c3056e249"
+      },
+      "size": 14074
+    },
+    "pyjs-rt-4.1.0-py313h06ab7c0_0.tar.bz2": {
+      "name": "pyjs-rt",
+      "build": "py313h06ab7c0_0",
+      "version": "4.1.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "5865be596065b3c69ba0c8d9cd027130",
+        "sha256": "0f2a85ba95f84dc382fe901c1d1d39188fbc09d537ac55dad24d61199b0ca483"
+      },
+      "size": 46283
+    },
+    "python_abi-3.13-9_cp313.conda": {
+      "name": "python_abi",
+      "build": "9_cp313",
+      "version": "3.13",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "c5abc97af551bc12d71305852392f75c",
+        "sha256": "9dc0cb6a20ebc7e9bcd8c6868f2bec083c114b0ba20b7118405c036533d5c522"
+      },
+      "size": 6769
+    },
+    "emscripten-abi-4.0.9-h267e887_9.tar.bz2": {
+      "name": "emscripten-abi",
+      "build": "h267e887_9",
+      "version": "4.0.9",
+      "subdir": "noarch",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "25efc842dad2785871310cfa3499ca33",
+        "sha256": "0dd4620a5b4f2ec7d492b4162afd609eda221ef066bac3e7fe9210ae27a37318"
+      },
+      "size": 13443
+    },
+    "nlohmann_json-abi-3.12.0-h0f90c79_2.conda": {
+      "name": "nlohmann_json-abi",
+      "build": "h0f90c79_2",
+      "version": "3.12.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "849b8852621992c3f3a1901c939a0399",
+        "sha256": "30d271dd63391e053aa3c393c5d93fb622dec5d50a64107171ee28242660608e"
+      },
+      "size": 4365
+    },
+    "packaging-26.4-pyhc364b38_0.conda": {
+      "name": "packaging",
+      "build": "pyhc364b38_0",
+      "version": "26.4",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "df83250ef4f2a8c4ed3a3fea9f13f96f",
+        "sha256": "168392f26ecbcf0156efa425ac730d19466ccffad55b15cb90b7f19683b18a31"
+      },
+      "size": 123480
+    },
+    "ipython-9.14.0-py313hb2fbb1a_0.tar.bz2": {
+      "name": "ipython",
+      "build": "py313hb2fbb1a_0",
+      "version": "9.14.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "21a731f56325419239dda8598896f482",
+        "sha256": "8d42dfdf6aec277f8a2d27523dac95008dae03c7e3ef913ff78bfd445cc31e3c"
+      },
+      "size": 1191211
+    },
+    "backcall-0.2.0-pyh5ded981_1.conda": {
+      "name": "backcall",
+      "build": "pyh5ded981_1",
+      "version": "0.2.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "cf14e59099b0b56cc5e9bdd54e8e9f3b",
+        "sha256": "f75f7e92fae826a72cc5737456c9fc92c565020a328f6f29e4faff37cd649d57"
+      },
+      "size": 20321
+    },
+    "pickleshare-0.7.5-pyhd8ed1ab_1004.conda": {
+      "name": "pickleshare",
+      "build": "pyhd8ed1ab_1004",
+      "version": "0.7.5",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "11a9d1d09a3615fc07c3faf79bc0b943",
+        "sha256": "e2ac3d66c367dada209fc6da43e645672364b9fd5f9d28b9f016e24b81af475b"
+      },
+      "size": 11748
+    },
+    "decorator-5.3.2-pyhd8ed1ab_0.conda": {
+      "name": "decorator",
+      "build": "pyhd8ed1ab_0",
+      "version": "5.3.2",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "43ffb72f6a22a567b874b06d2fabf056",
+        "sha256": "d8d1bd971c125888113839153f95fd93ce9c3771e97f41d254aa498d8d23505e"
+      },
+      "size": 18065
+    },
+    "matplotlib-inline-0.2.2-pyh5ded981_1.conda": {
+      "name": "matplotlib-inline",
+      "build": "pyh5ded981_1",
+      "version": "0.2.2",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "b7209abfe74a1b39387e397ff8eff635",
+        "sha256": "6e4aef3af1324a4003f6d74d9f79bd6112bb7d0ad6ee7b44661f42a77cd6f979"
+      },
+      "size": 16480
+    },
+    "prompt-toolkit-3.0.53-pyha770c72_0.conda": {
+      "name": "prompt-toolkit",
+      "build": "pyha770c72_0",
+      "version": "3.0.53",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "39c92a39517316e5001d645ae63d9ab9",
+        "sha256": "efe8def2c93aa34cd8d3c9af1dc4c7d312791cf769d8b2b615e32733e6df6051"
+      },
+      "size": 276081
+    },
+    "pygments-2.21.0-pyhcf101f3_0.conda": {
+      "name": "pygments",
+      "build": "pyhcf101f3_0",
+      "version": "2.21.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "2882dee445dfa45b0c5afce3ffb7730a",
+        "sha256": "f5f015ff1bc3e1b7fc08eee096b1865234189ae0b82bebdb86a5369116e42fa0"
+      },
+      "size": 959376
+    },
+    "stack_data-0.6.3-pyhd8ed1ab_1.conda": {
+      "name": "stack_data",
+      "build": "pyhd8ed1ab_1",
+      "version": "0.6.3",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "b1b505328da7a6b246787df4b5a49fbc",
+        "sha256": "570da295d421661af487f1595045760526964f41471021056e993e73089e9c41"
+      },
+      "size": 26988
+    },
+    "traitlets-5.16.1-pyhcf101f3_0.conda": {
+      "name": "traitlets",
+      "build": "pyhcf101f3_0",
+      "version": "5.16.1",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "a79bf97561232a31447b6246c2153ab5",
+        "sha256": "03dba5917f944c6684ab44c81daacac1624cd148e4b2cae215dcec594a210c48"
+      },
+      "size": 116935
+    },
+    "pexpect-4.9.0-pyhd8ed1ab_1.conda": {
+      "name": "pexpect",
+      "build": "pyhd8ed1ab_1",
+      "version": "4.9.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "d0d408b1f18883a944376da5cf8101ea",
+        "sha256": "202af1de83b585d36445dc1fda94266697341994d1a3328fabde4989e1b3d07a"
+      },
+      "size": 53561
+    },
+    "typing_extensions-4.16.0-pyhcf101f3_0.conda": {
+      "name": "typing_extensions",
+      "build": "pyhcf101f3_0",
+      "version": "4.16.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "c70ad746c22219b9700931707482992c",
+        "sha256": "2d888f90af0686044882c74193ec80a90ec1943145d94a7b1b048958acda1848"
+      },
+      "size": 52631
+    },
+    "wcwidth-0.8.5-pyh5ded981_0.conda": {
+      "name": "wcwidth",
+      "build": "pyh5ded981_0",
+      "version": "0.8.5",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "94639b8adfe53d0dc64f6ff501f11a37",
+        "sha256": "f438b67dacd81b78bdbcb2a06c0a658b34ccf626b608b47d74e56f2220c7810a"
+      },
+      "size": 141273
+    },
+    "asttokens-3.0.2-pyhd8ed1ab_0.conda": {
+      "name": "asttokens",
+      "build": "pyhd8ed1ab_0",
+      "version": "3.0.2",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "89d495168582cb00428dad699d149624",
+        "sha256": "fbbd8ce60cbd5c16f3fe559eb644551f94285caff30985ea961ff851c1cf25ac"
+      },
+      "size": 34639
+    },
+    "executing-2.3.0-pyhd8ed1ab_0.conda": {
+      "name": "executing",
+      "build": "pyhd8ed1ab_0",
+      "version": "2.3.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "d20deea26cfe86870cd4cf36090919b1",
+        "sha256": "6f15be90dda1401a5977d46f6e978ba59ee0b0a2b5f6a6b9ac44a4bb4f44cd7a"
+      },
+      "size": 32653
+    },
+    "pure_eval-0.2.4-pyhd8ed1ab_0.conda": {
+      "name": "pure_eval",
+      "build": "pyhd8ed1ab_0",
+      "version": "0.2.4",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "35993ea8ef5e76333e6efb6a0ffb3771",
+        "sha256": "2151e981a422ef57031482b28df9c8432d54c1f44996e7760774813f167be863"
+      },
+      "size": 18473
+    },
+    "ptyprocess-0.7.0-pyhd8ed1ab_1.conda": {
+      "name": "ptyprocess",
+      "build": "pyhd8ed1ab_1",
+      "version": "0.7.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "7d9daffbb8d8e0af0f769dbbcd173a54",
+        "sha256": "a7713dfe30faf17508ec359e0bc7e0983f5d94682492469bd462cdaae9c64d83"
+      },
+      "size": 19457
+    }
+  },
+  "pipPackages": {},
+  "id": "4350004465841471"
+}

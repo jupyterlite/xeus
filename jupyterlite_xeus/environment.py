@@ -408,6 +408,36 @@ def extract_build_assets(archives, dest_dir):
             _extract_files(archive, dest_dir, lambda path: path in needed)
 
 
+LICENSES_DIR = "info/licenses/"
+
+
+def extract_licenses(archive, dest_dir):
+    """Extract the license files of a conda package (info/licenses) into dest_dir."""
+    archive = Path(archive)
+
+    if archive.name.endswith(".tar.bz2"):
+        data = bz2.decompress(archive.read_bytes())
+    elif archive.name.endswith(".conda"):
+        # The metadata of .conda packages, including licenses, is in a separate archive
+        with zipfile.ZipFile(archive) as zf:
+            members = [
+                m for m in zf.namelist() if m.startswith("info-") and m.endswith(".tar.zst")
+            ]
+            if not members:
+                return
+            data = _zstd_decompress(zf.read(members[0]))
+    else:
+        # Wheels keep their licenses in their dist-info
+        return
+
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tar:
+        for member in tar.getmembers():
+            if member.name.startswith(LICENSES_DIR) and (member.isfile() or member.issym()):
+                content = _read_tar_member(tar, member)
+                if content is not None:
+                    _write_file(dest_dir, member.name.removeprefix(LICENSES_DIR), content)
+
+
 def check_pure_python_wheel(wheel):
     """Raise if a wheel contains compiled files."""
     with zipfile.ZipFile(wheel) as zf:

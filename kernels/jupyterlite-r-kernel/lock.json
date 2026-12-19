@@ -1,0 +1,369 @@
+{
+  "lockVersion": "1.0.4",
+  "platform": "emscripten-wasm32",
+  "specs": [
+    "xeus-r"
+  ],
+  "channels": [
+    "https://prefix.dev/emscripten-forge-4x",
+    "conda-forge"
+  ],
+  "channelInfo": {
+    "https://prefix.dev/emscripten-forge-4x": [
+      {
+        "url": "https://prefix.dev/emscripten-forge-4x",
+        "protocol": "https"
+      }
+    ],
+    "conda-forge": [
+      {
+        "url": "https://prefix.dev/conda-forge",
+        "protocol": "https"
+      },
+      {
+        "url": "https://repo.prefix.dev/conda-forge",
+        "protocol": "https"
+      }
+    ]
+  },
+  "packages": {
+    "xeus-r-0.11.2-r45h01c9e3f_2.tar.bz2": {
+      "name": "xeus-r",
+      "build": "r45h01c9e3f_2",
+      "version": "0.11.2",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "c7c2afcd387d046cac8f19314cd3fb7d",
+        "sha256": "3856ca22322af42303d010014d653570fdc7e15d4a37533c2cac66cd14b77645"
+      },
+      "size": 894852
+    },
+    "xeus-6.0.6-hc780342_0.tar.bz2": {
+      "name": "xeus",
+      "build": "hc780342_0",
+      "version": "6.0.6",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "02920c9fadcc096f6654223f19e3f3d0",
+        "sha256": "d4813a4a74563da5a6823d0768c21ce3cf4cd5cf773878b8221cb992e72224de"
+      },
+      "size": 309988
+    },
+    "r-main-module-abi-0.1.0-vanilla_ha99ebfa_0.tar.bz2": {
+      "name": "r-main-module-abi",
+      "build": "vanilla_ha99ebfa_0",
+      "version": "0.1.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "2d579ec7631addf5016bf14d1f49ed9c",
+        "sha256": "79f5f982ad4c46ca83fe6b9055b52488c6431cb50655586b4c06e37252de3885"
+      },
+      "size": 1750
+    },
+    "r-irdisplay-1.1-r45hd8ed1ab_4.conda": {
+      "name": "r-irdisplay",
+      "build": "r45hd8ed1ab_4",
+      "version": "1.1",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "d6ca14e639c018bbdaa60e000c81552c",
+        "sha256": "df6bf7dc11b49c96a8238459db5e8e883ce8eb4bbcf5497f57fc461cea517b71"
+      },
+      "size": 39908
+    },
+    "zlib-1.3.2-h8b79025_0.tar.bz2": {
+      "name": "zlib",
+      "build": "h8b79025_0",
+      "version": "1.3.2",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "651e098a93f31fe5302c19a912944d5d",
+        "sha256": "4b9ba9a6bf69330ebbd337269613f1db3614edb00485c471b54b2993e8a97054"
+      },
+      "size": 886451
+    },
+    "r-base-4.5.3-h1590c74_9.tar.bz2": {
+      "name": "r-base",
+      "build": "h1590c74_9",
+      "version": "4.5.3",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "efb05dfad3647e3fe8c3740e6da8f274",
+        "sha256": "8f028ddb6b99e904cdcce6eff2527fe7a7d6823170adcedc2f2f2df0db2831ac"
+      },
+      "size": 25193068
+    },
+    "font-ttf-dejavu-sans-mono-2.37-hab24e00_0.tar.bz2": {
+      "name": "font-ttf-dejavu-sans-mono",
+      "build": "hab24e00_0",
+      "version": "2.37",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "0c96522c6bdaed4b1566d11387caaf45",
+        "sha256": "58d7f40d2940dd0a8aa28651239adbf5613254df0f75789919c4e6762054403b"
+      },
+      "size": 397370
+    },
+    "font-ttf-dejavu-2.37-hd8ed1ab_1.tar.bz2": {
+      "name": "font-ttf-dejavu",
+      "build": "hd8ed1ab_1",
+      "version": "2.37",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "4ecf455d267726fb1e27b1e1365337e8",
+        "sha256": "d4f939d9559104e07de895eec70df7e6a891ec135412a7cd2083242eb4fc4d11"
+      },
+      "size": 5209313
+    },
+    "r-cli-3.6.6-r45h6b09a92_2.tar.bz2": {
+      "name": "r-cli",
+      "build": "r45h6b09a92_2",
+      "version": "3.6.6",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "720246221bfd97264b83fa827382082f",
+        "sha256": "72f69aa1086d6834cd7bef44b4b11dc1a8bc9fa4b174e6a0f044a91bb6b163b1"
+      },
+      "size": 1003520
+    },
+    "r-evaluate-1.0.5-r45hacb3a79_2.conda": {
+      "name": "r-evaluate",
+      "build": "r45hacb3a79_2",
+      "version": "1.0.5",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "65c288e88d492546faa2c402a35c29b5",
+        "sha256": "af653c4e09701807fa76850b65965666726581514149fb45c91292c22f8d6578"
+      },
+      "size": 112417
+    },
+    "r-glue-1.8.1-r45h6b09a92_2.tar.bz2": {
+      "name": "r-glue",
+      "build": "r45h6b09a92_2",
+      "version": "1.8.1",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "21560873248461b941ea44d2a5838430",
+        "sha256": "a1d977a0d17733fb5b8c1bf4583bdcddf19befc109d613571770f1e51081009f"
+      },
+      "size": 158903
+    },
+    "r-jsonlite-2.0.0-r45h202ccb8_7.tar.bz2": {
+      "name": "r-jsonlite",
+      "build": "r45h202ccb8_7",
+      "version": "2.0.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "8b0889bb531ebd4595f95ed94d95daa1",
+        "sha256": "fb4ad82237139fbc1b4b4b6e0889bc9fdb654258ff14a30c651c04ecceea0bd8"
+      },
+      "size": 1074058
+    },
+    "r-r6-2.6.1-r45hacb3a79_2.conda": {
+      "name": "r-r6",
+      "build": "r45hacb3a79_2",
+      "version": "2.6.1",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "0fec505dc2d4fa27b33979e8e1c023fa",
+        "sha256": "54a52324aa3e7545f3a78b7f41520c8fa4f96bfdf61d03903fd6638c1bf2222a"
+      },
+      "size": 95910
+    },
+    "r-repr-1.1.7-r45h9cad52b_3.conda": {
+      "name": "r-repr",
+      "build": "r45h9cad52b_3",
+      "version": "1.1.7",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "684b70c20a029fab4a78f86568d9b67f",
+        "sha256": "4b723260c0886921299cd8dc0941f2b2c98db12ee3a0d55d1ac8e48f84b6374f"
+      },
+      "size": 148034
+    },
+    "r-rlang-1.3.0-r45h6b09a92_0.tar.bz2": {
+      "name": "r-rlang",
+      "build": "r45h6b09a92_0",
+      "version": "1.3.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "c759bda00a653eaebd61388cfe0a7487",
+        "sha256": "4d0e6a6efe59c3b17ec68df814f35a8bf48e8719a16dd0f18a6e26137e8dfed0"
+      },
+      "size": 1167863
+    },
+    "emscripten-abi-4.0.9-h267e887_9.tar.bz2": {
+      "name": "emscripten-abi",
+      "build": "h267e887_9",
+      "version": "4.0.9",
+      "subdir": "noarch",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "25efc842dad2785871310cfa3499ca33",
+        "sha256": "0dd4620a5b4f2ec7d492b4162afd609eda221ef066bac3e7fe9210ae27a37318"
+      },
+      "size": 13443
+    },
+    "nlohmann_json-abi-3.12.0-h0f90c79_2.conda": {
+      "name": "nlohmann_json-abi",
+      "build": "h0f90c79_2",
+      "version": "3.12.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "849b8852621992c3f3a1901c939a0399",
+        "sha256": "30d271dd63391e053aa3c393c5d93fb622dec5d50a64107171ee28242660608e"
+      },
+      "size": 4365
+    },
+    "r-base64enc-0.1_6-r45h6b09a92_5.tar.bz2": {
+      "name": "r-base64enc",
+      "build": "r45h6b09a92_5",
+      "version": "0.1_6",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "a5cc448fe01f8ca643303c040edf402e",
+        "sha256": "0df94332aafae029912be68eee4f5858854616a5542f8a2c0745baad787f1cf1"
+      },
+      "size": 53971
+    },
+    "r-htmltools-0.5.9-r45h6b09a92_5.tar.bz2": {
+      "name": "r-htmltools",
+      "build": "r45h6b09a92_5",
+      "version": "0.5.9",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "7b292db75973917ddc23a9090cae1737",
+        "sha256": "9fd64514b90ed770cff88153393d14a28c9275aa3c3c5f9ca281e270e6e2ded1"
+      },
+      "size": 263922
+    },
+    "r-pillar-1.11.1-r45hacb3a79_1.conda": {
+      "name": "r-pillar",
+      "build": "r45hacb3a79_1",
+      "version": "1.11.1",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "4278e4d198e934bc269c79c0dd0441f2",
+        "sha256": "a265c760d349b33d959734e68fb9171035828c968f841b4d0650b62b6a1b6dba"
+      },
+      "size": 631180
+    },
+    "r-crayon-1.5.3-r45hacb3a79_3.conda": {
+      "name": "r-crayon",
+      "build": "r45hacb3a79_3",
+      "version": "1.5.3",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "5e5612b7db3b8d3438c43b9e48bdd3cd",
+        "sha256": "7f39432023a04a881aa7c27c8d78ef0d9b7f3ea4956eeaf2ebaa5531a8d0be02"
+      },
+      "size": 169183
+    },
+    "r-fansi-1.0.7-r45h6b09a92_7.tar.bz2": {
+      "name": "r-fansi",
+      "build": "r45h6b09a92_7",
+      "version": "1.0.7",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "d6a31c1ced1580aeefc5438b03321293",
+        "sha256": "d0977599b5d1965950c472e62a731330c11c5cc0dcca6313e6c9423a3ba339ce"
+      },
+      "size": 289131
+    },
+    "r-digest-0.6.39-r45h202ccb8_7.tar.bz2": {
+      "name": "r-digest",
+      "build": "r45h202ccb8_7",
+      "version": "0.6.39",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "ec3443637d1cdac3391134654e0cc5b4",
+        "sha256": "0a49433d8a41f104611a964273181b65ab6059f5b0c75200ea2ea0a810411b81"
+      },
+      "size": 189200
+    },
+    "r-fastmap-1.2.0-r45h202ccb8_7.tar.bz2": {
+      "name": "r-fastmap",
+      "build": "r45h202ccb8_7",
+      "version": "1.2.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "b3a639bae883b05ecee6a393eee8f076",
+        "sha256": "6ab89cbcfb25845a1aba41bb6e113176695145124418c457a399b8ce7e7d5b76"
+      },
+      "size": 56595
+    },
+    "r-ellipsis-0.3.3-r45h0e10311_3.tar.bz2": {
+      "name": "r-ellipsis",
+      "build": "r45h0e10311_3",
+      "version": "0.3.3",
+      "subdir": "noarch",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "a837b6af8f6a54202471509cba4e960d",
+        "sha256": "6c36a9dc8a45c759f9837c5d0e9c66f1e119287ae8005cb0251d95302143889d"
+      },
+      "size": 40408
+    },
+    "r-lifecycle-1.0.5-r45hacb3a79_1.conda": {
+      "name": "r-lifecycle",
+      "build": "r45hacb3a79_1",
+      "version": "1.0.5",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "dfd43571d4b9bb9cc1d15c57184fd8eb",
+        "sha256": "1d457e57cf4109dd5ac4a3ef042bc31f8ed8ac9a3096acd4ca7f0e2a32fec509"
+      },
+      "size": 133293
+    },
+    "r-utf8-1.2.6-r45h6b09a92_7.tar.bz2": {
+      "name": "r-utf8",
+      "build": "r45h6b09a92_7",
+      "version": "1.2.6",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "d982e167f8150ed2e3a401627da91ea7",
+        "sha256": "883f55cf1de85919a0f5bfed05c31bbc413585abeb2c60af6e6b617cb752059c"
+      },
+      "size": 141335
+    },
+    "r-vctrs-0.7.3-r45h6b09a92_2.tar.bz2": {
+      "name": "r-vctrs",
+      "build": "r45h6b09a92_2",
+      "version": "0.7.3",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "42c26c7df6cea7237e86bff8572e7783",
+        "sha256": "7d4acdf8f85ac2c4176e0dc927de4c1223f2b7652704e6640959fb2e4087e52c"
+      },
+      "size": 1473715
+    }
+  },
+  "pipPackages": {},
+  "id": "6411476381578003"
+}

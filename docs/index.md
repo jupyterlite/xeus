@@ -214,6 +214,7 @@ Learn more in [](./files.md)
 
 deploy
 environment
+kernel_packages
 files
 advanced
 changelog

@@ -1,0 +1,116 @@
+{
+  "lockVersion": "1.0.4",
+  "platform": "emscripten-wasm32",
+  "specs": [
+    "xeus-cpp"
+  ],
+  "channels": [
+    "https://prefix.dev/emscripten-forge-4x",
+    "conda-forge"
+  ],
+  "channelInfo": {
+    "https://prefix.dev/emscripten-forge-4x": [
+      {
+        "url": "https://prefix.dev/emscripten-forge-4x",
+        "protocol": "https"
+      }
+    ],
+    "conda-forge": [
+      {
+        "url": "https://prefix.dev/conda-forge",
+        "protocol": "https"
+      },
+      {
+        "url": "https://repo.prefix.dev/conda-forge",
+        "protocol": "https"
+      }
+    ]
+  },
+  "packages": {
+    "xeus-cpp-0.10.0-h0b0027f_0.tar.bz2": {
+      "name": "xeus-cpp",
+      "build": "h0b0027f_0",
+      "version": "0.10.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "d38dae4617102805a3bc4ed7dc1e8acd",
+        "sha256": "de269a95d4e5cca9840615db5c231823017f237435d32f523b943118c205c046"
+      },
+      "size": 3357922
+    },
+    "cppinterop-1.9.0-h0b0027f_0.tar.bz2": {
+      "name": "cppinterop",
+      "build": "h0b0027f_0",
+      "version": "1.9.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "384b21ca22fad0298846c178b8c0a730",
+        "sha256": "ee1433b4e7e218391a59b79a4b0a9355fb38b42daef7f3df78974cf5b56d7823"
+      },
+      "size": 19851624
+    },
+    "nlohmann_json-3.12.0-h0b0027f_0.tar.bz2": {
+      "name": "nlohmann_json",
+      "build": "h0b0027f_0",
+      "version": "3.12.0",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "sha256": "a616da847fc88fdcf6abbe208583f9f28d72d4628c33d47ea4a07c84a22de524"
+      },
+      "size": 123248
+    },
+    "emscripten-abi-4.0.9-h267e887_9.tar.bz2": {
+      "name": "emscripten-abi",
+      "build": "h267e887_9",
+      "version": "4.0.9",
+      "subdir": "noarch",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "25efc842dad2785871310cfa3499ca33",
+        "sha256": "0dd4620a5b4f2ec7d492b4162afd609eda221ef066bac3e7fe9210ae27a37318"
+      },
+      "size": 13443
+    },
+    "nlohmann_json-abi-3.12.0-h0f90c79_2.conda": {
+      "name": "nlohmann_json-abi",
+      "build": "h0f90c79_2",
+      "version": "3.12.0",
+      "subdir": "noarch",
+      "channel": "conda-forge",
+      "hash": {
+        "md5": "849b8852621992c3f3a1901c939a0399",
+        "sha256": "30d271dd63391e053aa3c393c5d93fb622dec5d50a64107171ee28242660608e"
+      },
+      "size": 4365
+    },
+    "xeus-6.0.6-hc780342_0.tar.bz2": {
+      "name": "xeus",
+      "build": "hc780342_0",
+      "version": "6.0.6",
+      "subdir": "emscripten-wasm32",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "02920c9fadcc096f6654223f19e3f3d0",
+        "sha256": "d4813a4a74563da5a6823d0768c21ce3cf4cd5cf773878b8221cb992e72224de"
+      },
+      "size": 309988
+    },
+    "clang-resource-headers-21.1.8-h267e887_1.tar.bz2": {
+      "name": "clang-resource-headers",
+      "build": "h267e887_1",
+      "version": "21.1.8",
+      "subdir": "noarch",
+      "channel": "https://prefix.dev/emscripten-forge-4x",
+      "hash": {
+        "md5": "6e4670c0cb95245f4ddbe939c146dedd",
+        "sha256": "a54a7d46e58b6efc8d64f6bc8c059f3ff4635614582610ed2d117308dea10e1d"
+      },
+      "size": 498042
+    }
+  },
+  "pipPackages": {},
+  "id": "1940848707121835"
+}

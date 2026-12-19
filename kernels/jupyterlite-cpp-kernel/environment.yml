@@ -1,0 +1,6 @@
+name: jupyterlite-cpp-kernel
+channels:
+  - https://prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/conda-forge
+dependencies:
+  - xeus-cpp
