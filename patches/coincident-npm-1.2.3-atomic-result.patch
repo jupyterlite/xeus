@@ -1,0 +1,42 @@
+diff --git a/esm/index.js b/esm/index.js
+--- a/esm/index.js
++++ b/esm/index.js
+@@ -176,9 +176,15 @@
+               else {
+                 const result = results.get(id);
+                 results.delete(id);
+-                // populate the SharedArrayBuffer with utf-16 chars code
+-                for (let ui16a = new Uint16Array(sb.buffer), i = 0; i < result.length; i++)
++                // populate the SharedArrayBuffer with utf-16 chars code.
++                // The worker waits on index 0 of the Int32Array (the first
++                // two chars): these are stored last and at once, otherwise
++                // a worker that starts waiting while this loop runs sees a
++                // non zero value, does not wait and reads a partial result.
++                const ui16a = new Uint16Array(sb.buffer);
++                for (let i = result.length - 1; i > 1; i--)
+                   ui16a[i] = result.charCodeAt(i);
++                Atomics.store(sb, 0, result.charCodeAt(0) | (result.charCodeAt(1) << 16));
+               }
+               // release te worker waiting either the length or the result
+               notify(sb, 0);
+diff --git a/cjs/index.js b/cjs/index.js
+--- a/cjs/index.js
++++ b/cjs/index.js
+@@ -177,9 +177,15 @@
+               else {
+                 const result = results.get(id);
+                 results.delete(id);
+-                // populate the SharedArrayBuffer with utf-16 chars code
+-                for (let ui16a = new Uint16Array(sb.buffer), i = 0; i < result.length; i++)
++                // populate the SharedArrayBuffer with utf-16 chars code.
++                // The worker waits on index 0 of the Int32Array (the first
++                // two chars): these are stored last and at once, otherwise
++                // a worker that starts waiting while this loop runs sees a
++                // non zero value, does not wait and reads a partial result.
++                const ui16a = new Uint16Array(sb.buffer);
++                for (let i = result.length - 1; i > 1; i--)
+                   ui16a[i] = result.charCodeAt(i);
++                Atomics.store(sb, 0, result.charCodeAt(0) | (result.charCodeAt(1) << 16));
+               }
+               // release te worker waiting either the length or the result
+               notify(sb, 0);
