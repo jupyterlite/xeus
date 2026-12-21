@@ -3095,7 +3095,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"coincident@npm:^1.2.3":
+"coincident@npm:1.2.3":
   version: 1.2.3
   resolution: "coincident@npm:1.2.3"
   dependencies:
@@ -3108,6 +3108,22 @@ __metadata:
     ws:
       optional: true
   checksum: 21c44d9d74be393b12d6f91c885c8b6c640dce570b01b5d5156327488390c858de8e40c0af08763e3cd7041bcf32bee70c058a1b24aa25b145376a92b1c520a3
+  languageName: node
+  linkType: hard
+
+"coincident@patch:coincident@npm%3A1.2.3#./patches/coincident-npm-1.2.3-atomic-result.patch::locator=%40jupyterlite%2Fxeus-root%40workspace%3A.":
+  version: 1.2.3
+  resolution: "coincident@patch:coincident@npm%3A1.2.3#./patches/coincident-npm-1.2.3-atomic-result.patch::version=1.2.3&hash=d59fed&locator=%40jupyterlite%2Fxeus-root%40workspace%3A."
+  dependencies:
+    "@ungap/structured-clone": ^1.2.0
+    "@ungap/with-resolvers": ^0.1.0
+    gc-hook: ^0.3.1
+    proxy-target: ^3.0.2
+    ws: ^8.16.0
+  dependenciesMeta:
+    ws:
+      optional: true
+  checksum: 181adf43b11c41dfb2d29036a0e6ea9735399d3e472201085399475a11c74830ca9b020869aa816c0c89199694bf9ec26c36878e7b7c61ff01e491bd1f4ad7fb
   languageName: node
   linkType: hard
 

@@ -49,6 +49,9 @@
         "prettier": "^3.0.0",
         "rimraf": "^5.0.1"
     },
+    "resolutions": {
+        "coincident@^1.2.3": "patch:coincident@npm%3A1.2.3#./patches/coincident-npm-1.2.3-atomic-result.patch"
+    },
     "eslintIgnore": [
         "node_modules",
         "dist",
