@@ -395,19 +395,21 @@ export abstract class WebWorkerKernelBase implements IKernel {
 
     await this.remoteKernel.ready();
 
-    await this.remoteKernel.mount(
-      driveName,
-      '/drive',
-      PageConfig.getBaseUrl(),
-      options.browsingContextId
-    );
+    if (options.mountDrive) {
+      await this.remoteKernel.mount(
+        driveName,
+        '/drive',
+        PageConfig.getBaseUrl(),
+        options.browsingContextId
+      );
+    }
 
     const filesLocalPath = `/files/${localPath}`;
     if (localPath && (await this.remoteKernel.isDir(filesLocalPath))) {
       await this.remoteKernel.cd(filesLocalPath);
     } else if (await this.remoteKernel.isDir('/files')) {
       await this.remoteKernel.cd('/files');
-    } else {
+    } else if (options.mountDrive) {
       await this.remoteKernel.cd(`/drive/${localPath}`);
     }
   }

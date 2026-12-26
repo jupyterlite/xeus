@@ -272,6 +272,44 @@ test.describe('General Tests', () => {
     expect(cellContent).toContain(name);
   });
 
+  test('the kernel should start without the drive when the service worker manager is disabled', async ({
+    page
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name === 'crossoriginisolated',
+      'The drive does not need the service worker when cross-origin isolated'
+    );
+
+    await page.route('jupyter-lite.json', async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body['jupyter-config-data'].disabledExtensions = [
+        '@jupyterlite/application-extension:service-worker-manager'
+      ];
+      await route.fulfill({ response, body: JSON.stringify(body) });
+    });
+
+    await page.goto('lab/index.html');
+
+    const xpython = page
+      .locator('[title="Python 3.14 (XPython) [env-default]"]')
+      .first();
+    await xpython.click();
+
+    await page.locator('#jp-main-statusbar').getByText('Idle').waitFor();
+
+    await page.notebook.setCell(
+      0,
+      'code',
+      'import os; print(os.getcwd(), os.path.exists("/drive"))'
+    );
+    await page.notebook.runCell(0);
+
+    const cell = await page.notebook.getCellOutput(0);
+    const cellContent = await cell?.textContent();
+    expect(cellContent).toContain('/ False');
+  });
+
   // test('Stdin using python kernel', async ({ page }) => {
   //   await page.goto('lab/index.html');
 
